@@ -71,6 +71,10 @@ Variables d'environnement : voir [`.env.example`](./.env.example).
 
 ## Déploiement
 
+La procédure complète — push GitHub, Blueprint Render, import Vercel, DNS
+`it.com`, ordre de vérification et emplacement des clés d'API — est dans
+[`docs/deploiement.md`](./docs/deploiement.md).
+
 ### 1. Supabase
 
 1. Créer un projet sur [supabase.com](https://supabase.com).

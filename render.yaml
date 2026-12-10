@@ -1,3 +1,12 @@
+# Blueprint Render — API Cryptoloan
+#
+# Utilisation : Render > New > Blueprint > pointer sur ce dépôt.
+# Render lit ce fichier et crée le service « cryptoloan-api », dont l'URL sera
+# https://cryptoloan-api.onrender.com (c'est la cible du rewrite Vercel).
+#
+# Les variables marquées `sync: false` sont saisies à la main dans le
+# dashboard Render (Environment), jamais dans le dépôt.
+
 services:
   - type: web
     name: cryptoloan-api
@@ -14,12 +23,27 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
+      # Tableau de bord Supabase > Data API > Project URL
       - key: SUPABASE_URL
         sync: false
+      # Tableau de bord Supabase > Project Settings > API Keys (clé « secret »)
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Tableau de bord Supabase > Project Settings > API Keys (clé « publishable »)
       - key: SUPABASE_ANON_KEY
         sync: false
       # Origine autorisée pour le CORS (domaine de production + previews Vercel)
       - key: ALLOWED_ORIGINS
+        sync: false
+      # Clé d'administration (cadeaux de super combo, décisions de prêt).
+      # 16 caractères minimum. À garder secrète : elle donne les pleins
+      # pouvoirs sur /api/admin/*.
+      - key: ADMIN_KEY
+        sync: false
+      # Réglages du jeu au démarrage (facultatif). Sans cette variable, les
+      # valeurs par défaut s'appliquent : mise = 55 % du solde, séquence de
+      # 20 tours, super combo déclenché manuellement.
+      #   {"stake":{"mode":"percent","percent":0.55},"sequence":{"spins":25},
+      #    "combo":{"triggerTurn":5,"triggerTier":"minor"}}
+      - key: GAME_CONFIG_JSON
         sync: false
