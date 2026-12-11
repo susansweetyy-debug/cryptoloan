@@ -140,27 +140,25 @@ Une fois le front déployé sur Vercel :
 4. Revenir dans Render : ajouter `https://cryptoloan.it.com` dans
    `ALLOWED_ORIGINS` (déjà prévu ci-dessus), puis *Save & Deploy*.
 
-### Authentification par e-mail
+### Inscription et authentification
 
-L'inscription utilise Supabase Auth : l'adresse e-mail doit être confirmée,
-mais le téléphone est simplement enregistré dans les métadonnées du compte et
-n'entraîne aucun envoi de SMS. Pour autoriser le retour du lien de confirmation :
-
-1. Supabase → **Authentication → URL Configuration**.
-2. Définir le **Site URL** sur `https://www.cryptoloan.it.com`.
-3. Ajouter `https://www.cryptoloan.it.com/inscription/confirmee` aux **Redirect URLs**.
-4. Dans le fournisseur **Email**, garder la confirmation d'adresse activée.
+L'inscription utilise Supabase Auth sans confirmation par e-mail. Le compte est
+créé immédiatement et le téléphone international est enregistré dans ses
+métadonnées, sans validation par SMS. Dans Supabase → **Authentication → Sign
+In / Providers → Email**, désactiver **Confirm email**. Les courriels Brevo ne
+sont alors plus requis pour l'inscription; ils peuvent toujours servir aux
+autres fonctions Auth activées, comme la récupération de mot de passe.
 
 Appliquer aussi `supabase/migrations/202612110001_signup_phone_required.sql`
 dans **SQL Editor** : le déclencheur vérifie côté base que tout nouveau compte
 fournit un téléphone au format international, sans demander de confirmation SMS.
 
-Le panneau `/admin` liste les utilisateurs Supabase Auth, y compris les comptes
-qui attendent encore la confirmation de leur e-mail. La liste est paginée via
+Le panneau `/admin` liste les utilisateurs Supabase Auth dès leur création.
+La liste est paginée via
 l'API serveur protégée par `ADMIN_KEY` ; la clé Supabase secrète ne quitte pas
 Render.
 
-Pour envoyer les confirmations depuis `no-reply@cryptoloan.it.com`, le domaine
+Pour envoyer les courriels Auth depuis `no-reply@cryptoloan.it.com`, le domaine
 `cryptoloan.it.com` est authentifié dans Brevo et l'expéditeur
 `Cryptoloan <no-reply@cryptoloan.it.com>` est vérifié. Les enregistrements TXT,
 DKIM et DMARC sont présents dans Namecheap. Le SMTP personnalisé est enregistré
@@ -175,8 +173,8 @@ dans Supabase → **Authentication → Emails → SMTP Settings** avec :
 | Sender email | `no-reply@cryptoloan.it.com` |
 | Sender name | `Cryptoloan` |
 
-Garder la confirmation e-mail activée et le Site URL/Redirect URL ci-dessus.
-Ne pas mettre les identifiants SMTP dans le dépôt ni dans les variables `VITE_*`.
+La confirmation e-mail d'inscription doit rester désactivée. Ne pas mettre les
+identifiants SMTP dans le dépôt ni dans les variables `VITE_*`.
 Avant de considérer la délivrabilité validée, vérifier dans Brevo que les
 tentatives SMTP depuis Supabase ne sont pas bloquées par la restriction des IP
 non autorisées.

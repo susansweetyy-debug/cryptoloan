@@ -169,13 +169,13 @@ export function AdminPage() {
 
         {adminKey && (
           <>
-            {/* Comptes créés dans Supabase Auth, en attente d'e-mail compris. */}
+            {/* Tous les comptes créés dans Supabase Auth. */}
             <section className="mt-10">
               <h2 className="text-[18px] font-semibold text-primary">
                 Comptes inscrits ({users.length})
               </h2>
               <p className="mt-1 text-[12px] text-muted">
-                Les inscriptions apparaissent ici dès leur création, même avant la confirmation de l’e-mail.
+                Les inscriptions apparaissent ici dès leur création.
               </p>
               <div className="mt-4 space-y-3">
                 {users.length === 0 && (
@@ -188,8 +188,8 @@ export function AdminPage() {
                         <p className="text-[14px] font-semibold text-primary">{user.email || 'E-mail indisponible'}</p>
                         <p className="mt-1 text-[12px] text-secondary">Téléphone : {user.phone || '—'}</p>
                       </div>
-                      <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${user.emailConfirmedAt ? 'bg-positive/15 text-positive' : 'bg-amber-300/10 text-amber-200'}`}>
-                        {user.emailConfirmedAt ? 'E-mail confirmé' : 'E-mail à confirmer'}
+                      <span className="rounded-full bg-positive/15 px-3 py-1 text-[11px] font-semibold text-positive">
+                        Compte créé
                       </span>
                     </div>
                     <p className="mt-2 text-[11px] text-muted">

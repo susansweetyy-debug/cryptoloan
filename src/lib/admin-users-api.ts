@@ -7,7 +7,6 @@ export type AdminUser = {
   firstName: string
   lastName: string
   createdAt: string
-  emailConfirmedAt: string | null
   lastSignInAt: string | null
 }
 

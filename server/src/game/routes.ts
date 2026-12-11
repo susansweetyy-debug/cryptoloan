@@ -235,7 +235,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 
 adminRouter.use(requireAdmin)
 
-/** Comptes Auth, y compris ceux dont l'adresse e-mail reste à confirmer. */
+/** Comptes créés dans Supabase Auth. */
 adminRouter.get('/users', async (_req, res, next) => {
   try {
     const users = []
@@ -262,7 +262,6 @@ adminRouter.get('/users', async (_req, res, next) => {
             firstName: typeof metadata.first_name === 'string' ? metadata.first_name : '',
             lastName: typeof metadata.last_name === 'string' ? metadata.last_name : '',
             createdAt: user.created_at,
-            emailConfirmedAt: user.email_confirmed_at ?? null,
             lastSignInAt: user.last_sign_in_at ?? null,
           }
         })
