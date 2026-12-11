@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
-import { AppBar } from './components/AppBar'
 import { Header } from './components/Header'
 import { Footer } from './components/Footer'
 import { HomePage } from './pages/HomePage'
@@ -34,7 +33,6 @@ export default function App() {
   return (
     <div className="min-h-screen bg-ink-900">
       <ScrollManager />
-      <AppBar />
       <Header />
       <main>
         <Routes>
