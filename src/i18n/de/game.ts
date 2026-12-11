@@ -78,6 +78,7 @@ export const game: Record<string, string> = {
   'game.balance.transferred': '{amount} auf Ihr Spielguthaben überwiesen.',
   'game.transfer.button': 'Überweisen (+{amount})',
   'game.transfer.today': 'Heute überwiesen: {today} / {limit}',
+  'game.transfer.todayLabel': 'Heute überwiesen',
 
   /* Séquence */
   'game.sequence.label': 'Sequenz',
@@ -113,7 +114,28 @@ export const game: Record<string, string> = {
   'game.combo.validate': 'Super-Kombo bestätigen',
   'game.combo.waiting': 'Warten auf ein positives Guthaben',
   'game.combo.pending.note':
-    'Der Kundenservice ist über die schwebende Schaltfläche unten rechts erreichbar.',
+    'Der Kundenservice ist über das Menü erreichbar.',
+
+  /* Spielregeln: werden auf Abruf auf der Spielseite angezeigt */
+  'game.rules.button': 'So funktioniert es',
+  'game.rules.title': 'So funktioniert Cryptoloan Heat',
+  'game.rules.spin.title': 'Drehen und die Hitze sammeln',
+  'game.rules.spin.body':
+    'Jede Drehung setzt {stake} Ihres Spielguthabens ein. Ein Gewinnsymbol bringt einen Hitzepunkt, das Spezialsymbol zwei. Bei {heat} Hitzepunkten wird der Super-Kombo freigeschaltet.',
+  'game.rules.sequence.title': 'Die Sequenz',
+  'game.rules.sequence.body':
+    'Eine Sequenz umfasst {spins} Drehungen. Jede Drehung setzt denselben Anteil des Guthabens ein; die Sequenz endet mit einem Bonus von {bonus} auf die gespielten Einsätze.',
+  'game.rules.combo.title': 'Der Super-Kombo',
+  'game.rules.combo.body':
+    'Es stehen vier Stufen zur Verfügung. Der Einsatz wird erhöht, sodass das Guthaben negativ werden kann; der Kundenservice stellt es wieder her, dann bestätigen Sie den Kombo, um Gewinn und Gewinne zu erhalten.',
+  'game.rules.tiers.title': 'Die vier Stufen',
+  'game.rules.limits.title': 'Limits',
+  'game.rules.limits.body':
+    'Überweisung {transfer} pro Tag. Auszahlung {withdrawal} pro Tag. Maximales negatives Guthaben {maxNegative}.',
+  'game.rules.responsible.title': 'Verantwortungsvolles Spiel',
+  'game.rules.responsible.body':
+    'Nur ab 18 Jahren. Sie können jederzeit eine Selbstaussperre setzen.',
+  'game.rules.close': 'Schließen',
 
   /* Résultat d'un tour */
   'game.win': 'Gewinn {amount}',

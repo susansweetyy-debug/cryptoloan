@@ -9,7 +9,6 @@ import {
   selfExclude as apiSelfExclude,
   startSequence as apiStartSequence,
   submitPendingCombo,
-  transferFunds,
   type ComboTier,
   type ComboTierId,
   type GameConfig,
@@ -34,7 +33,6 @@ import {
   unlockAudio,
 } from '../../lib/game-audio'
 
-const TRANSFER_STEP = 100
 const SESSION_REMINDER_MS = 20 * 60 * 60 * 1000
 const REELS = 5
 /** Cellules rendues par bande défilante (3 visibles + tampon). */
@@ -528,12 +526,6 @@ export function HeatGame({
       setMessage(t('game.sequence.opened'))
     })
 
-  const transfer = () =>
-    run(async () => {
-      applySession(await transferFunds(TRANSFER_STEP))
-      setMessage(t('game.balance.transferred', { amount: formatUsdc(TRANSFER_STEP) }))
-    })
-
   const spin = async (tierId?: ComboTierId) => {
     if (spinningRef.current) return
     unlockAudio()
@@ -723,20 +715,6 @@ export function HeatGame({
           })}
         </p>
 
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          {config.support.channels.map((channel) => (
-            <a
-              key={channel.id}
-              href={channel.url}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-[10px] border border-white/10 px-3 py-2 text-[12px] font-semibold text-secondary transition-colors hover:border-brand/50 hover:text-primary"
-            >
-              {channel.label}
-            </a>
-          ))}
-        </div>
-
         <button
           onClick={submitCombo}
           disabled={busy || !canSubmit}
@@ -779,23 +757,6 @@ export function HeatGame({
             {formatUsdc(session.balance)}
           </p>
 
-          <button
-            onClick={() => {
-              unlockAudio()
-              playClick()
-              void transfer()
-            }}
-            disabled={busy}
-            className="mt-4 h-9 w-full rounded-[8px] border border-white/10 text-[13px] font-semibold text-secondary transition-colors hover:bg-white/10 hover:text-primary disabled:opacity-50"
-          >
-            {t('game.transfer.button', { amount: formatUsdc(TRANSFER_STEP) })}
-          </button>
-          <p className="mt-2 text-[11px] leading-4 text-muted">
-            {t('game.transfer.today', {
-              today: formatUsdc(session.transferToday),
-              limit: formatUsdc(config.limits.dailyTransfer),
-            })}
-          </p>
         </div>
 
         {/* Séquence */}

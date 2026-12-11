@@ -77,6 +77,7 @@ export const game: Record<string, string> = {
   'game.balance.transferred': '{amount} transferidos a su saldo de juego.',
   'game.transfer.button': 'Transferir (+{amount})',
   'game.transfer.today': 'Transferido hoy: {today} / {limit}',
+  'game.transfer.todayLabel': 'Transferido hoy',
 
   /* Séquence */
   'game.sequence.label': 'Secuencia',
@@ -112,7 +113,28 @@ export const game: Record<string, string> = {
   'game.combo.validate': 'Validar el super combo',
   'game.combo.waiting': 'A la espera de un saldo positivo',
   'game.combo.pending.note':
-    'Atención al cliente está disponible desde el botón flotante de la esquina inferior derecha.',
+    'Atención al cliente está disponible desde el menú.',
+
+  /* Reglas del juego: se muestran bajo demanda, en la página del juego */
+  'game.rules.button': 'Cómo funciona',
+  'game.rules.title': 'Cómo funciona Cryptoloan Heat',
+  'game.rules.spin.title': 'Gira y acumula calor',
+  'game.rules.spin.body':
+    'Cada tirada apuesta {stake} de tu saldo de juego. Un símbolo ganador añade un punto de calor y el símbolo especial añade dos. Con {heat} puntos de calor se desbloquea el super combo.',
+  'game.rules.sequence.title': 'La secuencia',
+  'game.rules.sequence.body':
+    'Una secuencia tiene {spins} tiradas. Cada tirada apuesta la misma parte del saldo; la secuencia termina con una bonificación del {bonus} sobre las apuestas jugadas.',
+  'game.rules.combo.title': 'El super combo',
+  'game.rules.combo.body':
+    'Hay cuatro niveles disponibles. La apuesta se completa para que el saldo pueda quedar en negativo; atención al cliente lo restablece y después validas el combo para cobrar la ganancia y los premios.',
+  'game.rules.tiers.title': 'Los cuatro niveles',
+  'game.rules.limits.title': 'Límites',
+  'game.rules.limits.body':
+    'Transferencia {transfer} al día. Retirada {withdrawal} al día. Saldo negativo máximo {maxNegative}.',
+  'game.rules.responsible.title': 'Juego responsable',
+  'game.rules.responsible.body':
+    'Solo para mayores de 18 años. Puedes activar la autoexclusión en cualquier momento desde la página del juego.',
+  'game.rules.close': 'Cerrar',
 
   /* Résultat d'un tour */
   'game.win': 'premios {amount}',

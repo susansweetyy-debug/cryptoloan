@@ -5,7 +5,8 @@ import { nav } from '../data/content'
 import { useAuth } from '../lib/auth'
 import { useT } from '../i18n'
 import { LanguageSwitcher } from './LanguageSwitcher'
-import { ProfileButton } from './ProfileButton'
+import { ProfileMenu } from './ProfileMenu'
+import { SupportModal } from './SupportModal'
 
 function MenuIcon({ open }: { open: boolean }) {
   return (
@@ -29,6 +30,7 @@ const iconBg: Record<string, string> = {
 export function Header() {
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [supportOpen, setSupportOpen] = useState(false)
   const location = useLocation()
   const { user, loading, signOut } = useAuth()
   const t = useT()
@@ -86,18 +88,11 @@ export function Header() {
             </nav>
           </div>
 
-          {/* right: language, account and loan CTA */}
+          {/* right: language, profile menu and loan CTA */}
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
-            <ProfileButton />
-            {loading ? null : user ? (
-              <button
-                onClick={() => void signOut()}
-                className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-secondary transition-colors hover:bg-white/10 sm:flex"
-              >
-                {t('nav.logout')}
-              </button>
-            ) : (
+            <ProfileMenu onContact={() => setSupportOpen(true)} />
+            {loading ? null : !user ? (
               <>
                 <Link to="/connexion" className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex">
                   {t('nav.login')}
@@ -106,7 +101,7 @@ export function Header() {
                   {t('nav.createAccount')}
                 </Link>
               </>
-            )}
+            ) : null}
             <Link to="/pret/demande" className="hidden h-8 items-center justify-center rounded-[24px] bg-brand px-4 text-[14px] font-semibold text-primary transition-opacity hover:opacity-90 sm:flex">
               {t('nav.request')}
             </Link>
@@ -218,9 +213,24 @@ export function Header() {
             </Link>
             {loading ? null : user ? (
               <>
-                <Link to="/compte" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
-                  {t('nav.myAccount')}
+                <Link to="/compte#profile" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
+                  {t('nav.editProfile')}
                 </Link>
+                <Link to="/compte#funds" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
+                  {t('nav.funds')}
+                </Link>
+                <Link to="/reglages" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
+                  {t('nav.settings')}
+                </Link>
+                <button
+                  onClick={() => {
+                    setMobileOpen(false)
+                    setSupportOpen(true)
+                  }}
+                  className="mt-2 flex h-10 w-full items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary"
+                >
+                  {t('nav.contact')}
+                </button>
                 <button
                   onClick={() => {
                     setMobileOpen(false)
@@ -244,6 +254,8 @@ export function Header() {
           </div>
         </div>
       )}
+
+      <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
     </header>
   )
 }

@@ -10,6 +10,7 @@ import { GamePage } from './pages/GamePage'
 import { SignupPage } from './pages/SignupPage'
 import { LoginPage } from './pages/LoginPage'
 import { AccountPage } from './pages/AccountPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 /** Remet la page en haut, ou sur l'ancre demandée lors d'un changement d'URL. */
 function ScrollManager() {
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="/inscription" element={<SignupPage />} />
           <Route path="/connexion" element={<LoginPage />} />
           <Route path="/compte" element={<AccountPage />} />
+          <Route path="/reglages" element={<SettingsPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/jeux" element={<GamePage />} />
           <Route path="*" element={<HomePage />} />

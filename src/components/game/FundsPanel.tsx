@@ -1,44 +1,42 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
 import {
+  fetchSession,
   requestDeposit,
   requestWithdrawal,
-  savePayoutSettings,
+  transferFunds,
   type SessionState,
 } from '../../lib/game-api'
-import { fetchLoanApplications, type LoanApplication } from '../../lib/loan-api'
-import { LoanSummary } from '../pret/LoanSummary'
 import { formatUsdc } from '../../lib/format'
 import { useT } from '../../i18n'
 
+/** Montant transféré en un clic depuis le portefeuille. */
+const TRANSFER_STEP = 100
+
 /**
- * Compte de jeu : paramètres de payout (adresse + mot de passe de retrait),
- * demande de retrait, demande de dépôt et historique des demandes.
- * La ligne « Prêt » rappelle le montant gelé et la garantie constituée.
+ * Gestion des fonds : solde de jeu, transfert depuis le portefeuille,
+ * demande de retrait, demande de dépôt et suivi des demandes.
+ *
+ * C'est le compte qui pilote l'argent ; la page de jeu ne s'en occupe plus.
  */
-export function AccountPanel({
-  session,
-  onSession,
-}: {
-  session: SessionState | null
-  onSession: (session: SessionState) => void
-}) {
+export function FundsPanel() {
   const t = useT()
-  const [address, setAddress] = useState('')
-  const [password, setPassword] = useState('')
+  const [session, setSession] = useState<SessionState | null>(null)
   const [withdrawAmount, setWithdrawAmount] = useState('')
   const [withdrawPassword, setWithdrawPassword] = useState('')
   const [depositAmount, setDepositAmount] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [loan, setLoan] = useState<LoanApplication | null>(null)
 
-  useEffect(() => {
-    fetchLoanApplications()
-      .then((data) => setLoan(data.loan))
+  const load = useCallback(() => {
+    fetchSession()
+      .then(setSession)
       .catch(() => undefined)
   }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -53,12 +51,10 @@ export function AccountPanel({
     }
   }
 
-  const savePayout = () =>
+  const transfer = () =>
     run(async () => {
-      const { session: updated } = await savePayoutSettings(address, password)
-      onSession(updated)
-      setPassword('')
-      setNotice(t('game.account.payout.saved'))
+      setSession(await transferFunds(TRANSFER_STEP))
+      setNotice(t('game.balance.transferred', { amount: formatUsdc(TRANSFER_STEP) }))
     })
 
   const withdraw = () =>
@@ -67,7 +63,7 @@ export function AccountPanel({
         Number(withdrawAmount),
         withdrawPassword,
       )
-      onSession(updated)
+      setSession(updated)
       setWithdrawAmount('')
       setWithdrawPassword('')
       setNotice(t('game.account.withdraw.sent'))
@@ -76,7 +72,7 @@ export function AccountPanel({
   const deposit = () =>
     run(async () => {
       const { session: updated } = await requestDeposit(Number(depositAmount))
-      onSession(updated)
+      setSession(updated)
       setDepositAmount('')
       setNotice(t('game.account.deposit.sent'))
     })
@@ -96,57 +92,24 @@ export function AccountPanel({
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      {/* Ligne « Prêt » */}
-      <div>
-        <LoanSummary loan={loan} />
-        <Link
-          to="/pret/demande"
-          className="mt-2 inline-block text-[12px] font-semibold text-brand-light transition-colors hover:text-primary"
-        >
-          {t('game.account.manageLoan')}
-        </Link>
-      </div>
-
-      {/* Payout */}
+      {/* Solde de jeu et transfert */}
       <div className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
-        <h3 className="text-[15px] font-semibold text-primary">{t('game.account.payout.title')}</h3>
-        <p className="mt-1.5 text-[12px] leading-4 text-muted">{t('game.account.payout.intro')}</p>
+        <h3 className="text-[15px] font-semibold text-primary">{t('game.balance.label')}</h3>
 
-        <label className="mt-3 block text-[11px] text-secondary" htmlFor="payout-address">
-          {t('game.account.payout.address')}
-        </label>
-        <input
-          id="payout-address"
-          className={inputClass}
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          placeholder={session.payout.address || t('game.account.payout.addressPlaceholder')}
-          autoComplete="off"
-        />
+        <div className="mt-3 flex items-baseline justify-between text-[11px] text-muted">
+          <span>{t('game.account.withdraw.balance')}</span>
+          <span className="font-semibold text-secondary">{formatUsdc(session.balance)}</span>
+        </div>
+        <div className="mt-1 flex items-baseline justify-between text-[11px] text-muted">
+          <span>{t('game.transfer.todayLabel')}</span>
+          <span className="font-semibold text-secondary">
+            {formatUsdc(session.transferToday)} / {formatUsdc(session.limits.dailyTransfer)}
+          </span>
+        </div>
 
-        <label className="mt-3 block text-[11px] text-secondary" htmlFor="payout-password">
-          {t('game.account.password.label')}
-        </label>
-        <input
-          id="payout-password"
-          type="password"
-          className={inputClass}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder={t('game.account.password.placeholder')}
-          autoComplete="new-password"
-        />
-
-        <button onClick={savePayout} disabled={busy} className={buttonClass}>
-          {session.payout.configured
-            ? t('game.account.payout.update')
-            : t('game.account.payout.save')}
+        <button onClick={transfer} disabled={busy} className={buttonClass}>
+          {t('game.transfer.button', { amount: formatUsdc(TRANSFER_STEP) })}
         </button>
-        {session.payout.configured && (
-          <p className="mt-2 text-[11px] text-muted">
-            {t('game.account.payout.savedAddress', { address: session.payout.address })}
-          </p>
-        )}
       </div>
 
       {/* Retrait */}
@@ -155,10 +118,6 @@ export function AccountPanel({
         <p className="mt-1.5 text-[12px] leading-4 text-muted">{t('game.account.withdraw.intro')}</p>
 
         <div className="mt-3 flex items-baseline justify-between text-[11px] text-muted">
-          <span>{t('game.account.withdraw.balance')}</span>
-          <span className="font-semibold text-secondary">{formatUsdc(session.balance)}</span>
-        </div>
-        <div className="mt-1 flex items-baseline justify-between text-[11px] text-muted">
           <span>{t('game.account.withdraw.today')}</span>
           <span className="font-semibold text-secondary">
             {formatUsdc(session.withdrawalToday)} / {formatUsdc(session.limits.dailyWithdrawal)}

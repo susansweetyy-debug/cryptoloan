@@ -77,6 +77,7 @@ export const game: Record<string, string> = {
   'game.balance.transferred': '{amount} transferred to your game balance.',
   'game.transfer.button': 'Transfer (+{amount})',
   'game.transfer.today': 'Transferred today: {today} / {limit}',
+  'game.transfer.todayLabel': 'Transferred today',
 
   /* Séquence */
   'game.sequence.label': 'Sequence',
@@ -111,7 +112,28 @@ export const game: Record<string, string> = {
   'game.combo.validate': 'Validate the super combo',
   'game.combo.waiting': 'Waiting for a positive balance',
   'game.combo.pending.note':
-    'Customer support is available from the floating button at the bottom right.',
+    'Customer support is available from the menu.',
+
+  /* Règles du jeu : affichées à la demande, sur la page du jeu */
+  'game.rules.button': 'How it works',
+  'game.rules.title': 'How Cryptoloan Heat works',
+  'game.rules.spin.title': 'Spin and land the heat',
+  'game.rules.spin.body':
+    'Each spin stakes {stake} of your game balance. A winning symbol adds one heat point, the special symbol adds two. At {heat} heat points the super combo unlocks.',
+  'game.rules.sequence.title': 'The sequence',
+  'game.rules.sequence.body':
+    'A sequence runs {spins} spins. Every spin stakes the same share of the balance; the sequence ends with a bonus of {bonus} on the bets played.',
+  'game.rules.combo.title': 'The super combo',
+  'game.rules.combo.body':
+    'Four tiers are available. The stake is completed so the balance can go negative; customer support restores it, then you validate the combo to collect the profit and the winnings.',
+  'game.rules.tiers.title': 'The four tiers',
+  'game.rules.limits.title': 'Limits',
+  'game.rules.limits.body':
+    'Transfer {transfer} per day. Withdrawal {withdrawal} per day. Maximum negative balance {maxNegative}.',
+  'game.rules.responsible.title': 'Responsible play',
+  'game.rules.responsible.body':
+    '18+ only. You can set a self-exclusion at any time from the game page.',
+  'game.rules.close': 'Close',
 
   /* Résultat d'un tour */
   'game.win': 'winnings {amount}',

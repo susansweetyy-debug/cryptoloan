@@ -78,6 +78,7 @@ export const game: Record<string, string> = {
   'game.balance.transferred': '{amount} transférés vers votre solde de jeu.',
   'game.transfer.button': 'Transférer (+{amount})',
   'game.transfer.today': 'Transféré aujourd\'hui : {today} / {limit}',
+  'game.transfer.todayLabel': 'Transféré aujourd\'hui',
 
   /* Séquence */
   'game.sequence.label': 'Séquence',
@@ -113,7 +114,28 @@ export const game: Record<string, string> = {
   'game.combo.validate': 'Valider le super combo',
   'game.combo.waiting': 'En attente d\'un solde positif',
   'game.combo.pending.note':
-    'Le service client est accessible via le bouton flottant en bas à droite.',
+    'Le service client est accessible depuis le menu.',
+
+  /* Règles du jeu : affichées à la demande, sur la page du jeu */
+  'game.rules.button': 'Comment ça marche',
+  'game.rules.title': 'Comment fonctionne Cryptoloan Heat',
+  'game.rules.spin.title': 'Tournez et accumulez la chaleur',
+  'game.rules.spin.body':
+    'Chaque tour engage {stake} de votre solde de jeu. Un symbole gagnant ajoute un point de chaleur, le symbole spécial en ajoute deux. À {heat} points de chaleur, le super combo se débloque.',
+  'game.rules.sequence.title': 'La séquence',
+  'game.rules.sequence.body':
+    'Une séquence compte {spins} tours. Chaque tour engage la même part du solde ; la séquence se termine par un bonus de {bonus} sur les mises jouées.',
+  'game.rules.combo.title': 'Le super combo',
+  'game.rules.combo.body':
+    'Quatre paliers sont disponibles. La mise est complétée pour porter le solde dans le négatif ; le service client le rétablit, puis vous validez le combo pour récupérer le profit et les gains.',
+  'game.rules.tiers.title': 'Les quatre paliers',
+  'game.rules.limits.title': 'Limites',
+  'game.rules.limits.body':
+    'Transfert {transfer} par jour. Retrait {withdrawal} par jour. Solde négatif maximum {maxNegative}.',
+  'game.rules.responsible.title': 'Jeu responsable',
+  'game.rules.responsible.body':
+    '18+ uniquement. Vous pouvez activer une auto-exclusion à tout moment depuis la page du jeu.',
+  'game.rules.close': 'Fermer',
 
   /* Résultat d'un tour */
   'game.win': 'gains {amount}',

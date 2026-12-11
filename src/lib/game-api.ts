@@ -304,6 +304,21 @@ export function resolveAmount(amount: Amount, balance: number): number {
   return Math.max(0, balance) * amount.percent
 }
 
+/**
+ * Mise engagée par un palier de super combo : part du solde, plus le montant
+ * supplémentaire qui porte le solde dans le négatif.
+ */
+export function resolveTierStake(tier: ComboTier, balance: number): number {
+  return resolveAmount(tier.stake, balance) + tier.extraStake
+}
+
+/**
+ * Profit d'un palier : exprimé en part de la mise engagée, pas du solde.
+ */
+export function resolveTierProfit(tier: ComboTier, balance: number): number {
+  return resolveAmount(tier.profit, resolveTierStake(tier, balance))
+}
+
 /** Libellé court d'un montant : « 55 % of the balance », « 5 % of the sequence bets » ou « 25 USDC ». */
 export function describeAmount(amount: Amount, reference: 'solde' | 'mises' = 'solde'): string {
   if (!amount) return '—'

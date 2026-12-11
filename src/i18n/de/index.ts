@@ -3,6 +3,7 @@ import { home } from './home'
 import { loan } from './loan'
 import { game } from './game'
 import { account } from './account'
+import { settings } from './settings'
 
 /** Dictionnaire de (toutes sections fusionnées). */
 export const de: Record<string, string> = {
@@ -11,4 +12,5 @@ export const de: Record<string, string> = {
   ...loan,
   ...game,
   ...account,
+  ...settings,
 }

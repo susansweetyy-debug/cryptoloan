@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { translateAuthError } from '../lib/auth-errors'
 import { formatUsdc, formatToken } from '../lib/format'
 import { fetchLoanApplications, type LoanApplication, type LoanStatus } from '../lib/loan-api'
+import { FundsPanel } from '../components/game/FundsPanel'
 import { useT } from '../i18n'
 
 /** Libellé et couleur d'un état de demande. */
@@ -61,15 +61,11 @@ function ApplicationRow({ application }: { application: LoanApplication }) {
 }
 
 export function AccountPage() {
-  const { user, loading, signOut, changePassword } = useAuth()
+  const { user, loading } = useAuth()
   const t = useT()
   const [applications, setApplications] = useState<LoanApplication[]>([])
   const [loan, setLoan] = useState<LoanApplication | null>(null)
   const [loanError, setLoanError] = useState('')
-  const [password, setPassword] = useState('')
-  const [passwordBusy, setPasswordBusy] = useState(false)
-  const [passwordMessage, setPasswordMessage] = useState('')
-  const [passwordError, setPasswordError] = useState('')
 
   useEffect(() => {
     if (!user) return
@@ -88,30 +84,6 @@ export function AccountPage() {
       active = false
     }
   }, [user])
-
-  const submitPassword = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setPasswordMessage('')
-    setPasswordError('')
-
-    if (password.length < 8) {
-      setPasswordError('account.error.passwordTooShort')
-      return
-    }
-
-    setPasswordBusy(true)
-    try {
-      await changePassword(password)
-      setPassword('')
-      setPasswordMessage('account.password.updated')
-    } catch (error) {
-      setPasswordError(
-        translateAuthError(error instanceof Error ? error.message : 'account.error.passwordChangeFailed'),
-      )
-    } finally {
-      setPasswordBusy(false)
-    }
-  }
 
   if (loading) {
     return (
@@ -154,7 +126,7 @@ export function AccountPage() {
   return (
     <main className="min-h-[65vh] bg-ink-900 px-4 py-14 sm:py-20">
       <div className="mx-auto max-w-[760px] space-y-6">
-        <section className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
+        <section id="profile" className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
           <p className="text-[13px] font-semibold tracking-[0.6px] text-brand-light uppercase">{t('account.title')}</p>
           <h1 className="mt-3 text-[30px] leading-tight font-semibold tracking-[-0.03em] text-primary">
             {t('account.signedIn.title')}
@@ -179,12 +151,28 @@ export function AccountPage() {
               </dd>
             </div>
           </dl>
-          <button
-            onClick={() => void signOut()}
-            className="mt-7 h-10 rounded-[10px] border border-white/10 px-4 text-[14px] font-semibold text-secondary transition-colors hover:bg-white/10"
-          >
-            {t('account.action.signOut')}
-          </button>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link
+              to="/reglages"
+              className="inline-flex h-10 items-center justify-center rounded-[10px] border border-white/10 px-4 text-[14px] font-semibold text-secondary transition-colors hover:bg-white/10"
+            >
+              {t('nav.settings')}
+            </Link>
+            <Link
+              to="/compte#funds"
+              className="inline-flex h-10 items-center justify-center rounded-[10px] bg-brand px-4 text-[14px] font-semibold text-primary transition-opacity hover:opacity-90"
+            >
+              {t('settings.funds.link')}
+            </Link>
+          </div>
+        </section>
+
+        <section id="funds" className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
+          <h2 className="text-[18px] font-semibold text-primary">{t('settings.funds.title')}</h2>
+          <p className="mt-2 text-[13px] text-secondary">{t('settings.funds.hint')}</p>
+          <div className="mt-5">
+            <FundsPanel />
+          </div>
         </section>
 
         <section className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
@@ -224,37 +212,6 @@ export function AccountPage() {
           )}
         </section>
 
-        <section className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
-          <h2 className="text-[18px] font-semibold text-primary">{t('account.security.title')}</h2>
-          <p className="mt-2 text-[13px] text-secondary">{t('account.security.hint')}</p>
-          <form className="mt-5 space-y-4" onSubmit={submitPassword}>
-            <div>
-              <label className="block text-[13px] font-medium text-secondary" htmlFor="account-password">
-                {t('account.password.label')}
-              </label>
-              <input
-                id="account-password"
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="mt-2 h-11 w-full rounded-[10px] border border-white/10 bg-white/[0.03] px-3 text-[14px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none"
-                placeholder={t('account.password.placeholder')}
-              />
-            </div>
-            {passwordMessage && <p className="text-[13px] text-positive">{t(passwordMessage)}</p>}
-            {passwordError && <p className="text-[13px] text-negative">{t(passwordError)}</p>}
-            <button
-              type="submit"
-              disabled={passwordBusy}
-              className="h-11 rounded-[10px] bg-brand px-5 text-[14px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              {passwordBusy ? t('account.password.updating') : t('account.password.submit')}
-            </button>
-          </form>
-        </section>
       </div>
     </main>
   )
