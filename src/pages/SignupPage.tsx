@@ -2,6 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
+const signupConfirmationUrl = new URL(
+  '/inscription/confirmee',
+  import.meta.env.VITE_SITE_URL || 'https://www.cryptoloan.it.com',
+).toString()
+
 export function SignupPage() {
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -41,7 +46,7 @@ export function SignupPage() {
         password,
         options: {
           data: { phone_number: normalizedPhone },
-          emailRedirectTo: `${window.location.origin}/inscription/confirmee`,
+          emailRedirectTo: signupConfirmationUrl,
         },
       })
 

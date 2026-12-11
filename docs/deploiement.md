@@ -109,12 +109,13 @@ Dans Vercel :
 1. **Add New → Project** → importer `susansweetyy-debug/cryptoloan`.
    Le framework est détecté automatiquement (Vite) ; `vercel.json` est pris en
    compte (build `npm run build`, sortie `dist`, rewrites `/api/*`).
-2. **Settings → Environment Variables** — deux variables, et seulement deux :
+2. **Settings → Environment Variables** — renseigner ces variables :
 
    | Variable | Valeur | Visible par le navigateur ? |
    | --- | --- | --- |
    | `VITE_SUPABASE_URL` | `https://<project-ref>.supabase.co` | oui (c'est une URL) |
    | `VITE_SUPABASE_ANON_KEY` | clé « publishable » Supabase | oui (clé publique) |
+   | `VITE_SITE_URL` | `https://www.cryptoloan.it.com` | oui (URL publique) |
 
    `VITE_API_URL` reste **vide** : les appels passent par `/api/...`, que Vercel
    relaie vers Render. Un seul domaine est exposé au navigateur.
