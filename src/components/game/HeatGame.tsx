@@ -51,6 +51,23 @@ const MIN_SPIN = 340
 const BRAKE_MS = 620
 /** Temps de tenue des cylindres pendant le suspense du super combo. */
 const COMBO_HOLD = 1650
+const AGE_ACCEPTED_STORAGE_KEY = 'cryptojackpot-age-confirmed-v1'
+
+function hasAcceptedGameAge(): boolean {
+  try {
+    return window.localStorage.getItem(AGE_ACCEPTED_STORAGE_KEY) === 'yes'
+  } catch {
+    return false
+  }
+}
+
+function rememberGameAgeAcceptance() {
+  try {
+    window.localStorage.setItem(AGE_ACCEPTED_STORAGE_KEY, 'yes')
+  } catch {
+    // La session serveur garde l'accord pour cet onglet si le stockage est indisponible.
+  }
+}
 
 const INITIAL_GRID = [
   ['XRP', 'USDC', 'DOGE', 'ETH'],
@@ -280,7 +297,15 @@ export function HeatGame({
   const load = useCallback(async () => {
     setError(null)
     try {
-      const [{ config, symbols }, state] = await Promise.all([fetchGameConfig(), fetchSession()])
+      const [{ config, symbols }, loadedState] = await Promise.all([fetchGameConfig(), fetchSession()])
+      let state = loadedState
+      if (state.ageConfirmed) {
+        rememberGameAgeAcceptance()
+      } else if (hasAcceptedGameAge()) {
+        // Le serveur garde la confirmation pour la session courante ; on la
+        // restaure depuis le consentement local sans réafficher l'écran 18+.
+        state = await apiConfirmAge()
+      }
       setConfig(config)
       setSymbols(symbols)
       const savedProfit = Number(window.sessionStorage.getItem(`cryptojackpot-profit:${state.sessionId}`))
@@ -531,7 +556,9 @@ export function HeatGame({
 
   const acceptAge = () =>
     run(async () => {
-      applySession(await apiConfirmAge())
+      const confirmed = await apiConfirmAge()
+      rememberGameAgeAcceptance()
+      applySession(confirmed)
     })
 
   const startSequence = () =>
