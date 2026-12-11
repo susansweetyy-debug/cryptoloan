@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { BrandMark } from './Brand'
 
 export function AppBar() {
@@ -24,20 +25,19 @@ export function AppBar() {
 
           <div className="min-w-0">
             <p className="truncate text-[14px] leading-4 font-semibold text-primary">
-              Application Cryptoloan
+              Prêt adossé à des cryptos
             </p>
             <p className="flex items-center gap-1 text-[12px] leading-4 text-secondary">
-              <span className="tracking-[1px] text-[#F5A623]">★★★★★</span>
-              <span className="text-muted">4,9 · 82 431 avis</span>
+              <span className="text-muted">Simulation indicative · Demande soumise à examen</span>
             </p>
           </div>
 
-          <a
-            href="#telecharger"
+          <Link
+            to="/pret"
             className="ml-auto flex h-8 shrink-0 items-center justify-center rounded-[24px] bg-brand px-4 text-[13px] font-semibold text-primary transition-opacity hover:opacity-90"
           >
-            Obtenir
-          </a>
+            Simuler
+          </Link>
         </div>
       </div>
     </div>

@@ -14,20 +14,20 @@ export function LoanHero() {
             Prêt crypto
           </p>
           <h1 className="text-balance mx-auto mt-4 max-w-[860px] text-[36px] leading-[1.08] font-semibold tracking-[-0.035em] text-primary sm:text-[56px] lg:text-[64px]">
-            Le crédit que vos cryptos financent
+            Simulez un prêt garanti par vos cryptos
           </h1>
           <p className="text-balance mx-auto mt-5 max-w-[720px] text-[17px] leading-[26px] text-secondary sm:text-[21px] sm:leading-[30px]">
-            Empruntez de {formatUsdc(LOAN_LIMITS.minAmountUsdc)} à{' '}
+            Estimez un prêt de {formatUsdc(LOAN_LIMITS.minAmountUsdc)} à{' '}
             {formatUsdc(LOAN_LIMITS.maxAmountUsdc)} sur {LOAN_LIMITS.minMonths} à{' '}
-            {LOAN_LIMITS.maxMonths} mois, sans vendre vos cryptos et sans justificatif de revenus.
+            {LOAN_LIMITS.maxMonths} mois. Les conditions finales dépendent de l’examen de votre demande.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             {[
-              'Sans justificatif de revenus',
-              'Zéro frais de dossier',
-              'Sans pénalité de remboursement anticipé',
-              'Décision sous 48 h',
+              'Simulation avant demande',
+              'Garantie requise affichée',
+              'Risque de liquidation visible',
+              'Demande examinée par l’équipe',
             ].map((item) => (
               <span key={item} className="flex items-center gap-2 text-[14px] text-secondary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="#00A68C" strokeWidth="2.5" className="h-4 w-4 shrink-0">

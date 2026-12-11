@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react'
-
 /* ------------------------------------------------------------------ */
 /*  Sparkline                                                          */
 /* ------------------------------------------------------------------ */
@@ -58,19 +56,6 @@ export function Sparkline({
 /*  Phone mockup — application mobile                                  */
 /* ------------------------------------------------------------------ */
 
-function ActionChip({ label, icon }: { label: string; icon: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-1.5">
-      <div className="flex h-[46px] w-[46px] items-center justify-center rounded-full bg-brand">
-        {icon}
-      </div>
-      <span className="text-[11px] leading-[14px] font-medium text-primary">{label}</span>
-    </div>
-  )
-}
-
-const chipIcon = 'h-[22px] w-[22px] text-white'
-
 export function PhoneMockup({ className = '' }: { className?: string }) {
   return (
     <div
@@ -89,122 +74,33 @@ export function PhoneMockup({ className = '' }: { className?: string }) {
           </span>
         </div>
 
-        {/* balance */}
-        <div className="px-5 pt-7">
-          <p className="flex items-center gap-1 text-[12px] text-secondary">
-            Solde total
-            <span className="inline-block h-[13px] w-[13px] rounded-full border border-secondary/60 text-[9px] leading-[11px]">
-              ?
-            </span>
+        <div className="px-5 pt-8">
+          <p className="text-[12px] text-secondary">Exemple de simulation · indicatif</p>
+          <p className="mt-2 text-[26px] leading-[30px] font-semibold tracking-[-0.4px] text-primary">
+            20 000 <span className="text-[15px] font-medium text-secondary">USDC</span>
           </p>
-          <p className="mt-1 text-[26px] leading-[30px] font-semibold tracking-[-0.4px] text-primary">
-            106 924,77 <span className="text-[15px] font-medium text-secondary">USDC</span>
-          </p>
-          <p className="mt-1 text-[12px] font-medium text-positive">
-            +100,00 (+0,10%) <span className="text-secondary">24H</span>
-          </p>
-
-          <div className="mt-4 flex gap-2">
-            <div className="rounded-[8px] bg-brand px-3 py-[5px] text-[12px] font-semibold text-white">
-              Acheter
-            </div>
-            <div className="rounded-[8px] bg-white/10 px-3 py-[5px] text-[12px] font-semibold text-primary">
-              Déposer
-            </div>
+          <p className="mt-1 text-[12px] text-secondary">Montant indicatif · 12 mois</p>
+        </div>
+        <div className="mx-5 mt-5 rounded-[14px] border border-white/8 bg-ink-800 p-4">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="text-secondary">Garantie choisie</span>
+            <span className="font-semibold text-primary">Bitcoin · BTC</span>
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px]">
+            <span className="text-secondary">APR estimé</span>
+            <span className="font-semibold text-primary">Selon durée et actif</span>
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px]">
+            <span className="text-secondary">Garantie requise</span>
+            <span className="font-semibold text-primary">Calculée à la simulation</span>
           </div>
         </div>
-
-        {/* actions */}
-        <div className="mt-6 flex justify-between px-5">
-          <ActionChip
-            label="Acheter"
-            icon={
-              <svg className={chipIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 8v8M9 11h6M9 14h6" strokeLinecap="round" />
-              </svg>
-            }
-          />
-          <ActionChip
-            label="Vendre"
-            icon={
-              <svg className={chipIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 5v14M7 10l5-5 5 5M7 14l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            }
-          />
-          <ActionChip
-            label="Déposer"
-            icon={
-              <svg className={chipIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 4v12M7 11l5 5 5-5M5 20h14" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            }
-          />
-          <ActionChip
-            label="Envoyer"
-            icon={
-              <svg className={chipIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M20 4L3 11l7 3 3 7 7-17Z" strokeLinejoin="round" />
-              </svg>
-            }
-          />
+        <div className="mx-5 mt-4 rounded-[12px] border border-brand/20 bg-brand/10 p-3">
+          <p className="text-[12px] font-semibold text-primary">Risque à prendre en compte</p>
+          <p className="mt-1 text-[11px] leading-4 text-secondary">La valeur du collatéral peut varier et entraîner une liquidation.</p>
         </div>
-
-        {/* promo card */}
-        <div className="mx-5 mt-6 flex items-center gap-3 rounded-[14px] border border-white/8 bg-ink-800 p-3">
-          <div className="flex h-[38px] w-[38px] items-center justify-center rounded-[8px] bg-gradient-to-br from-brand to-brand-deep">
-            <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[12px] font-semibold text-primary">Invitez et gagnez</p>
-            <p className="truncate text-[11px] text-secondary">Recommendez un proche, gagnez des récompenses.</p>
-          </div>
-        </div>
-
-        {/* favourites */}
-        <div className="mt-5 px-5">
-          <div className="flex items-center justify-between">
-            <p className="flex items-center gap-1.5 text-[13px] font-semibold text-primary">
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3Z" strokeLinejoin="round" />
-              </svg>
-              Favoris
-            </p>
-            <svg className="h-3.5 w-3.5 text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-
-          <div className="mt-3 space-y-3">
-            {[
-              { name: 'Bitcoin', sym: 'BTC', price: '110 120,03', up: true, color: '#F7931A' },
-              { name: 'Ethereum', sym: 'ETH', price: '3 420,55', up: false, color: '#627EEA' },
-            ].map((row) => (
-              <div key={row.sym} className="flex items-center gap-2.5">
-                <span
-                  className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[11px] font-bold text-white"
-                  style={{ backgroundColor: row.color }}
-                >
-                  {row.sym[0]}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12px] font-medium text-primary">{row.name}</p>
-                  <p className="text-[10px] text-secondary">{row.sym}</p>
-                </div>
-                <Sparkline
-                  series={row.up ? [0.3, 0.4, 0.35, 0.55, 0.7, 0.65, 0.85] : [0.8, 0.7, 0.72, 0.5, 0.55, 0.35, 0.3]}
-                  positive={row.up}
-                  width={56}
-                  height={22}
-                  strokeWidth={1.5}
-                />
-                <p className="text-[12px] font-medium text-primary">{row.price} USDC</p>
-              </div>
-            ))}
-          </div>
+        <div className="mx-5 mt-4 rounded-[10px] bg-brand px-4 py-2.5 text-center text-[12px] font-semibold text-white">
+          Préparer une demande
         </div>
       </div>
     </div>
@@ -228,21 +124,20 @@ export function LaptopMockup() {
               <span className="text-[11px] font-semibold text-primary">Cryptoloan</span>
             </span>
             <span className="hidden gap-3 text-[11px] text-secondary sm:flex">
-              <span>Comptes</span>
-              <span>Crypto</span>
-              <span>Prêt</span>
-              <span>Level Up</span>
-              <span>Découvrir</span>
+              <span>Simulation</span>
+              <span>Garantie</span>
+              <span>Demandes</span>
+              <span>FAQ</span>
             </span>
             <span className="ml-auto flex items-center gap-2">
               <span className="hidden h-[22px] w-[90px] items-center rounded-full border border-white/10 px-2 text-[10px] text-muted sm:flex">
                 Rechercher
               </span>
               <span className="rounded-full bg-brand/90 px-2.5 py-1 text-[10px] font-semibold text-white">
-                Acheter
+                Simuler
               </span>
               <span className="rounded-full bg-white/8 px-2.5 py-1 text-[10px] font-medium text-secondary">
-                106 924,77 USDC
+                Prêt crypto
               </span>
               <span className="h-[22px] w-[22px] rounded-full bg-brand" />
             </span>
@@ -251,33 +146,36 @@ export function LaptopMockup() {
           {/* dashboard body */}
           <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
             <div>
-              <p className="text-[11px] text-secondary">Solde total</p>
+              <p className="text-[11px] text-secondary">Montant du prêt simulé</p>
               <p className="mt-1 text-[24px] font-semibold tracking-[-0.4px] text-primary">
-                106 924,77 <span className="text-[13px] font-medium text-secondary">USDC</span>
+                20 000 <span className="text-[13px] font-medium text-secondary">USDC</span>
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-positive">
-                +100,00 (+0,10%) <span className="text-secondary">24H</span>
-              </p>
+              <p className="mt-0.5 text-[11px] text-secondary">Durée choisie : 12 mois</p>
               <div className="mt-3 flex gap-1.5">
                 <span className="rounded-[6px] bg-brand px-2.5 py-1 text-[10px] font-semibold text-white">
-                  Acheter
+                  Demande
                 </span>
                 <span className="rounded-[6px] bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-primary">
-                  Déposer
+                  En examen
                 </span>
               </div>
             </div>
 
-            <div className="rounded-[10px] border border-white/6 bg-ink-900 p-3">
-              <Sparkline
-                series={[
-                  0.45, 0.52, 0.48, 0.6, 0.55, 0.68, 0.62, 0.75, 0.7, 0.82, 0.78, 0.9, 0.85, 0.95,
-                ]}
-                positive
-                width={520}
-                height={120}
-                strokeWidth={2.5}
-              />
+            <div className="rounded-[10px] border border-white/6 bg-ink-900 p-4">
+              <p className="text-[12px] font-semibold text-primary">Aperçu de la simulation</p>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {[
+                  ['Actif de garantie', 'BTC'],
+                  ['Durée', '12 mois'],
+                  ['Mensualité estimée', 'Calculée selon l’APR'],
+                  ['Seuil de liquidation', 'Afficher avant demande'],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-[8px] bg-ink-850 p-3">
+                    <p className="text-[10px] text-secondary">{label}</p>
+                    <p className="mt-1 text-[12px] font-semibold text-primary">{value}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>

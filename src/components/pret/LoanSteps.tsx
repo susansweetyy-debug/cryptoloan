@@ -1,31 +1,27 @@
 const steps = [
   {
     n: '01',
-    title: 'Connectez votre wallet',
-    description:
-      'Une adresse, un wallet. Ni justificatif de revenus, ni dossier bancaire, ni courtier.',
-    meta: '2 min',
+    title: 'Simulez votre prêt',
+    description: 'Choisissez le montant, la durée et l’actif de garantie pour consulter une estimation.',
+    meta: 'Simulation indicative',
   },
   {
     n: '02',
-    title: 'Déposez vos cryptos',
-    description:
-      'BTC, ETH, SOL, CRO, USDC ou USDT. La garde reste votre choix : auto-conservation dans votre wallet, ou dépôt sur un compte Cryptoloan isolé.',
-    meta: 'Immédiat',
+    title: 'Envoyez votre demande',
+    description: 'Complétez le formulaire en cinq étapes et confirmez avoir 18 ans ou plus.',
+    meta: 'Formulaire en ligne',
   },
   {
     n: '03',
-    title: 'Choisissez montant et durée',
-    description:
-      'Taux, mensualité et seuil de liquidation affichés avant toute confirmation. Vous savez exactement ce que vous payez.',
-    meta: 'Sans engagement',
+    title: 'Attendez la décision',
+    description: 'L’équipe peut approuver, refuser ou demander des pièces complémentaires.',
+    meta: 'Examen du dossier',
   },
   {
     n: '04',
-    title: 'Recevez vos fonds',
-    description:
-      'Stablecoins ou crypto envoyés on-chain vers votre wallet, en général sous 24 heures.',
-    meta: '24 h',
+    title: 'Déposez la garantie',
+    description: 'Après approbation, le montant du prêt est bloqué. Vous devez déposer la garantie requise avant de demander le retrait.',
+    meta: 'Préalable au retrait',
   },
 ]
 
@@ -35,11 +31,10 @@ export function LoanSteps() {
       <div className="container-content">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className="text-balance max-w-[560px] text-[28px] leading-[1.18] font-semibold tracking-[-0.03em] text-primary sm:text-[38px]">
-            Quatre étapes, pas une de plus
+            Comment fonctionne une demande
           </h2>
           <p className="max-w-[420px] text-[15px] leading-[22px] text-secondary">
-            Le parcours est volontairement court : un wallet, un collatéral, un transfert. Pas de
-            courtier, pas de dossier, pas d&apos;attente inutile.
+            La simulation donne une estimation. Toute demande est examinée avant approbation et le retrait reste conditionné au dépôt de la garantie.
           </p>
         </div>
 

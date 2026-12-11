@@ -3,8 +3,8 @@ import { PhoneMockup } from './Mockups'
 
 const features = [
   {
-    title: 'BTC, ETH, CRO et plus de 400 cryptomonnaies',
-    description: 'Achetez, vendez et échangez en crypto, spot et stablecoins',
+    title: 'Simulez les conditions du prêt',
+    description: 'Comparez montant, durée, APR, mensualité estimée et garantie requise.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
         <circle cx="12" cy="12" r="9" />
@@ -13,8 +13,8 @@ const features = [
     ),
   },
   {
-    title: 'Programme de Protection du Compte',
-    description: 'Jusqu’à 250 000 USDC en cas de transactions non autorisées',
+    title: 'Choisissez un actif de garantie',
+    description: 'La grille actuelle comprend BTC, ETH, SOL, CRO, USDC et USDT.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
         <path d="M12 3 20 6.4V12c0 4.8-3.4 8.7-8 10-4.6-1.3-8-5.2-8-10V6.4L12 3Z" strokeLinejoin="round" />
@@ -23,8 +23,8 @@ const features = [
     ),
   },
   {
-    title: 'Frais de transaction très faibles',
-    description: 'Lors de l’achat de crypto par carte de débit/crédit',
+    title: 'Suivez l’examen de votre demande',
+    description: 'Le dossier peut être approuvé, refusé ou complété par des pièces demandées.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
         <path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z" strokeLinejoin="round" />
@@ -32,8 +32,8 @@ const features = [
     ),
   },
   {
-    title: 'La sécurité avant tout',
-    description: 'Garde auto-conservée, 2FA, transactions signées on-chain',
+    title: 'La garantie protège le prêt',
+    description: 'Après approbation, le montant reste bloqué jusqu’au dépôt de la garantie requise.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
         <rect x="4" y="10" width="16" height="10" rx="2" />
@@ -50,13 +50,13 @@ export function AppSection() {
         <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-20">
           <div>
             <p className="text-[13px] font-semibold tracking-[0.6px] text-brand-light uppercase">
-              Application Cryptoloan
+              Financement adossé à des actifs numériques
             </p>
             <h2 className="text-balance mt-3 max-w-[560px] text-[30px] leading-[1.15] font-semibold tracking-[-0.03em] text-primary sm:text-[42px]">
-              Votre parcours crypto commence ici
+              Comprenez chaque étape avant de vous engager
             </h2>
             <p className="mt-4 max-w-[520px] text-[16px] leading-[24px] text-secondary sm:text-[18px]">
-              Achetez, vendez et échangez facilement, avec des tarifs très faibles.
+              Estimez le coût du crédit et le risque lié à la garantie. La demande reste soumise à l’examen de l’équipe.
             </p>
 
             <div className="mt-10 space-y-7">
@@ -74,8 +74,8 @@ export function AppSection() {
             </div>
 
             <div className="mt-10">
-              <Button href="#telecharger" size="lg">
-                Téléchargez l&apos;app
+              <Button href="/pret/demande" size="lg">
+                Préparer ma demande
               </Button>
             </div>
           </div>

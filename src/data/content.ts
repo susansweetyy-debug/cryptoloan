@@ -23,99 +23,21 @@ export type NavItem = {
 
 export const nav: NavItem[] = [
   {
-    label: 'Marchés',
-    href: '/#marches',
-    columns: [
-      {
-        heading: 'Cryptos',
-        links: [
-          { label: 'Toutes les monnaies', href: '/#marches' },
-          { label: 'Paniers', href: '/#produits' },
-          { label: 'Earn', href: '/#produits' },
-          { label: 'Staking', href: '/#produits' },
-          { label: 'Prêt crypto', href: '/pret' },
-        ],
-      },
-      {
-        icon: 'app',
-        title: 'Application Cryptoloan',
-        subtitle: 'Pour les utilisateurs du quotidien',
-        cta: { label: 'Commencer', href: '/#telecharger' },
-        links: [
-          { label: 'Cryptos', href: '/#marches' },
-          { label: 'Carte Cryptoloan', href: '/#carte' },
-          { label: 'Level Up', href: '/#levelup' },
-        ],
-      },
-      {
-        heading: 'Services financiers',
-        links: [
-          { label: 'Prêt crypto', href: '/pret' },
-          { label: 'Prêt instantané', href: '/pret' },
-          { label: 'Cash Yield', href: '/#produits' },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Particuliers',
-    columns: [
-      {
-        heading: 'Produits',
-        links: [
-          { label: 'Acheter des cryptos', href: '/#marches' },
-          { label: 'Emprunter contre mes cryptos', href: '/pret' },
-          { label: 'Gagner des récompenses', href: '/#produits' },
-          { label: 'Carte Cryptoloan', href: '/#carte' },
-        ],
-      },
-      {
-        heading: 'Ressources',
-        links: [
-          { label: 'Comment emprunter', href: '/pret#pretapes' },
-          { label: 'Taux et conditions', href: '/pret#taux' },
-          { label: 'Niveau de sécurité', href: '/#securite' },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Entreprises',
-    columns: [
-      {
-        heading: 'Pour les entreprises',
-        links: [
-          { label: 'Prêt sur actifs crypto', href: '/pret' },
-          { label: 'Règlement marchand', href: '/#partenaires' },
-          { label: 'Partenaires', href: '/#partenaires' },
-        ],
-      },
-      {
-        heading: 'Développeurs',
-        links: [
-          { label: 'API Cryptoloan', href: '/#faq' },
-          { label: 'Documentation', href: '/#faq' },
-        ],
-      },
-    ],
-  },
-  {
     label: 'Découvrir',
     columns: [
       {
-        heading: 'Apprendre',
+        heading: 'Comprendre le prêt',
         links: [
-          { label: 'Learn', href: '/#decouvrir' },
-          { label: 'Université', href: '/#faq' },
-          { label: 'Recherche', href: '/#faq' },
+          { label: 'Comment ça marche', href: '/pret#pretapes' },
+          { label: 'Taux et garantie', href: '/pret#taux' },
+          { label: 'Questions fréquentes', href: '/#faq' },
         ],
       },
       {
         heading: 'Cryptoloan',
         links: [
-          { label: 'À propos de nous', href: '/#partenaires' },
-          { label: 'Actualités', href: '/#partenaires' },
-          { label: 'Sécurité', href: '/#securite' },
+          { label: 'Simuler un prêt', href: '/pret' },
+          { label: 'Déposer une demande', href: '/pret/demande' },
         ],
       },
     ],
@@ -131,47 +53,39 @@ export type Faq = {
 
 export const faqs: Faq[] = [
   {
-    question: 'Qu’est-ce qu’une cryptomonnaie ?',
+    question: 'Comment fonctionne un prêt adossé à des cryptos ?',
     answer: [
-      'Les cryptomonnaies sont des monnaies numériques fondées sur une technologie de registre distribué appelée blockchain, et sur la cryptographie pour en assurer la sécurité. Elles sont décentralisées et fonctionnent indépendamment d’une banque centrale.',
-      'Contrairement aux monnaies traditionnelles, elles ne sont garanties ni par un bien matériel ni par un gouvernement : leur valeur est déterminée par l’offre et la demande du marché.',
+      'Vous choisissez un montant, une durée et un actif parmi les garanties proposées. La simulation estime les intérêts, les mensualités et la quantité de garantie requise.',
+      'La garantie est immobilisée pour couvrir le prêt. Elle ne constitue pas un frais et reste soumise au risque de variation de valeur et de liquidation.',
     ],
   },
   {
     question: 'Comment obtenir un prêt crypto chez Cryptoloan ?',
     answer: [
-      'Connectez votre wallet ou créez un compte Cryptoloan — aucun justificatif, aucun dossier bancaire.',
-      'Déposez vos cryptos sur votre compte Cryptoloan — la garde reste entièrement sous votre contrôle.',
-      'Sélectionnez le montant et la durée de votre emprunt dans l’application : le taux et les mensualités sont affichés avant toute confirmation.',
-      'Validez le transfert de collatéral. Les fonds partent en stablecoins ou en crypto vers votre wallet, en général sous 24 heures.',
+      'Remplissez les cinq étapes du formulaire : montant, durée, collatéral, objet facultatif et récapitulatif. Une confirmation de majorité est demandée.',
+      'L’équipe examine le dossier et peut l’approuver, le refuser ou demander des pièces complémentaires.',
+      'Après approbation, le montant du prêt est crédité mais reste bloqué. Vous devez ensuite déposer la garantie requise avant de pouvoir demander son retrait.',
     ],
   },
   {
     question: 'Quels sont les taux et les frais ?',
     answer: [
-      'Le taux dépend de la cryptomonnaie de collatéral, du montant et de la durée choisis. Il est affiché de façon transparente avant la signature, sans frais cachés.',
-      'Seuls les frais de réseau et de retrait s’appliquent. Aucun frais de dossier ni pénalité de remboursement anticipé.',
+      'L’APR affiché par la simulation varie selon l’actif de garantie et la durée. Les chiffres de prix des actifs sont indicatifs.',
+      'Le simulateur détaille les intérêts et les frais de réseau estimés. Les conditions définitives doivent être confirmées avant tout engagement.',
     ],
   },
   {
-    question: 'Puis-je rembourser mon prêt par anticipation ?',
+    question: 'Que se passe-t-il si la valeur de la garantie baisse ?',
     answer: [
-      'Oui. Le remboursement anticipé est possible à tout moment et ne donne lieu à aucune pénalité.',
-      'Nous appliquons un calcul à intérêts simples : le coût total du crédit est connu dès la signature et ne change pas.',
+      'La valeur de la garantie peut varier. La simulation indique un seuil de liquidation calculé à partir des paramètres actuels ; si ce seuil est atteint, la garantie peut être liquidée.',
+      'Les prix affichés sont indicatifs et une évolution rapide du marché peut modifier le risque réel.',
     ],
   },
   {
-    question: 'Que se passe-t-il si le cours de ma cryptomonnaie baisse ?',
+    question: 'Quels actifs et montants puis-je simuler ?',
     answer: [
-      'Un mécanisme de garantie automatique est déclenché lorsqu’une position atteint son seuil de liquidation. Le collatéral est alors converti pour rembourser une partie de la dette.',
-      'Pour limiter ce risque, Cryptoloan impose un ratio de garantie initial supérieur et envoie des alertes avant le seuil. Vous pouvez à tout moment ajouter du collatéral ou liquider votre position.',
-    ],
-  },
-  {
-    question: 'Mes cryptos sont-elles en sécurité ?',
-    answer: [
-      'Cryptoloan applique une architecture de garde robuste, un chiffrement de bout en bout et une surveillance permanente des comptes.',
-      'Les autorisations de retrait sont séparées des clés de signature, et chaque connexion sensible est protégée par une authentification multifacteur.',
+      'La grille actuelle propose BTC, ETH, SOL, CRO, USDC et USDT comme garanties, pour des demandes de 1 000 à 250 000 USDC sur 6 à 36 mois.',
+      'L’éligibilité et les conditions finales restent soumises à l’examen de la demande.',
     ],
   },
 ]
@@ -236,27 +150,27 @@ export const discoverTiles: DiscoverTile[] = [
 
 export const trustStats = [
   {
-    value: '150 M+',
-    label: 'd’utilisateurs dans le monde',
-    detail: 'Une communauté de plus de 150 millions de détenteurs et de traders.',
+    value: '6 actifs',
+    label: 'acceptés comme garantie',
+    detail: 'BTC, ETH, SOL, CRO, USDC et USDT.',
     compact: false,
   },
   {
-    value: '2016',
-    label: 'la plateforme de confiance des cryptos depuis 2016',
-    detail: 'Plus de dix ans d’une expérience de la garde et du marché crypto.',
+    value: '1 000–250 000',
+    label: 'USDC simulables',
+    detail: 'Le montant demandé reste soumis à l’examen du dossier.',
     compact: false,
   },
   {
-    value: '24/7',
-    label: 'des marchés crypto ouverts en continu',
-    detail: 'Aucune place de cotation qui ferme ses guichets, aucun créneau de clôture.',
+    value: '6–36 mois',
+    label: 'durées proposées',
+    detail: 'Choisissez une durée et comparez la mensualité estimée.',
     compact: false,
   },
   {
-    value: '0 USDC',
-    label: 'de frais sur vos transferts crypto',
-    detail: 'Stablecoins et cryptos transférés en quelques secondes, 24 h/24 et 7 j/7.',
+    value: 'APR + garantie',
+    label: 'visibles dans la simulation',
+    detail: 'Consultez les intérêts estimés, le collatéral requis et le seuil de liquidation.',
     compact: false,
   },
 ]

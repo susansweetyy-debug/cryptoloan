@@ -70,9 +70,7 @@ export function RateTable() {
         <p className="mt-4 text-[12px] leading-5 text-muted">
           Montants de {formatUsdc(LOAN_LIMITS.minAmountUsdc)} à{' '}
           {formatUsdc(LOAN_LIMITS.maxAmountUsdc)}, durées de {LOAN_LIMITS.minMonths} à{' '}
-          {LOAN_LIMITS.maxMonths} mois. Intérêts simples, aucun frais de dossier, aucune pénalité
-          de remboursement anticipé. Le taux affiché est nominal, hors intégration éventuelle de
-          frais de réseau.
+          {LOAN_LIMITS.maxMonths} mois. Les prix sont indicatifs et le risque de liquidation varie avec le marché. Le taux affiché est nominal, hors frais de réseau estimés.
         </p>
       </div>
     </section>

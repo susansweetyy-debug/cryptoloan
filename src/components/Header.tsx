@@ -3,32 +3,6 @@ import { Link, useLocation } from 'react-router-dom'
 import { Brand } from './Brand'
 import { nav } from '../data/content'
 
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-[18px] w-[18px]">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function DownloadIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-[16px] w-[16px]">
-      <path d="M12 3v11m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-function GlobeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-[16px] w-[16px]">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z" />
-    </svg>
-  )
-}
-
 function MenuIcon({ open }: { open: boolean }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-[18px] w-[18px]">
@@ -106,44 +80,11 @@ export function Header() {
             </nav>
           </div>
 
-          {/* right: actions */}
+          {/* right: loan CTA and mobile menu */}
           <div className="flex items-center gap-2">
-            <button
-              className="hidden h-8 w-[140px] items-center gap-2 rounded-[24px] border-[1.5px] border-white/10 px-3 text-muted transition-colors hover:border-white/25 xl:flex"
-              aria-label="Rechercher"
-            >
-              <SearchIcon />
-              <span className="w-[54px] px-0.5" />
-              <span className="flex h-5 w-5 items-center justify-center rounded-[4px] bg-ink-600 text-[14px] leading-5 font-medium tracking-[0.14px] text-muted">
-                /
-              </span>
-            </button>
-
-            <a
-              href="#connexion"
-              className="hidden h-8 items-center justify-center rounded-[24px] bg-brand/20 px-3 text-[14px] leading-5 font-semibold whitespace-nowrap text-brand-light backdrop-blur-[12px] transition-colors hover:bg-brand/30 sm:flex"
-            >
-              Se connecter
-            </a>
-            <a
-              href="#inscription"
-              className="hidden h-8 items-center justify-center rounded-[72px] bg-brand px-3 text-[14px] leading-5 font-semibold whitespace-nowrap text-primary transition-opacity hover:opacity-90 sm:flex"
-            >
-              S&apos;inscrire
-            </a>
-
-            <button
-              className="hidden h-8 w-8 items-center justify-center rounded-[24px] border-[1.5px] border-white/10 transition-colors hover:bg-white/10 md:flex"
-              aria-label="Télécharger l'application"
-            >
-              <DownloadIcon />
-            </button>
-            <button
-              className="hidden h-8 w-8 items-center justify-center rounded-[24px] border-[1.5px] border-white/10 transition-colors hover:bg-white/10 md:flex"
-              aria-label="Changer de pays / de langue"
-            >
-              <GlobeIcon />
-            </button>
+            <Link to="/pret" className="hidden h-8 items-center justify-center rounded-[24px] bg-brand px-4 text-[14px] font-semibold text-primary transition-opacity hover:opacity-90 sm:flex">
+              Simuler mon prêt
+            </Link>
 
             <button
               className="flex h-8 w-8 items-center justify-center rounded-[24px] border-[1.5px] border-white/10 transition-colors hover:bg-white/10 lg:hidden"
@@ -197,12 +138,6 @@ export function Header() {
                       >
                         {col.cta.label}
                       </Link>
-                      <button
-                        className="flex h-8 w-8 items-center justify-center rounded-[24px] border-[1.5px] border-white/10 transition-colors hover:bg-white/10"
-                        aria-label="Télécharger l'application"
-                      >
-                        <DownloadIcon />
-                      </button>
                     </div>
                   )}
 
@@ -251,20 +186,9 @@ export function Header() {
                 )}
               </div>
             ))}
-            <div className="mt-5 flex gap-2">
-              <a
-                href="#connexion"
-                className="flex h-9 flex-1 items-center justify-center rounded-[24px] bg-brand/20 text-[14px] font-semibold text-brand-light"
-              >
-                Se connecter
-              </a>
-              <a
-                href="#inscription"
-                className="flex h-9 flex-1 items-center justify-center rounded-[24px] bg-brand text-[14px] font-semibold text-primary"
-              >
-                S&apos;inscrire
-              </a>
-            </div>
+            <Link to="/pret" onClick={() => setMobileOpen(false)} className="mt-5 flex h-10 items-center justify-center rounded-[24px] bg-brand text-[14px] font-semibold text-primary">
+              Simuler mon prêt
+            </Link>
           </div>
         </div>
       )}

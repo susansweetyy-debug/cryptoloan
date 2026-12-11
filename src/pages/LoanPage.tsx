@@ -1,7 +1,5 @@
 import { LoanHero } from '../components/pret/LoanHero'
 import { LoanSteps } from '../components/pret/LoanSteps'
-import { CollateralSecurity } from '../components/pret/CollateralSecurity'
-import { UseCases } from '../components/pret/UseCases'
 import { RateTable } from '../components/pret/RateTable'
 import { Faq } from '../components/Faq'
 import { Button } from '../components/ui/Button'
@@ -18,8 +16,7 @@ function FinalCta() {
                 Demandez votre prêt aujourd&apos;hui
               </h2>
               <p className="mt-4 text-[16px] leading-[24px] text-secondary">
-                Vos cryptos restent sous votre contrôle. Aucun frais de dossier, aucune pénalité
-                de remboursement anticipé, aucun justificatif de revenus.
+                Simulation indicative. Toute demande est soumise à examen ; après approbation, le retrait nécessite le dépôt préalable de la garantie.
               </p>
             </div>
             <Button href="/pret/demande" size="lg">
@@ -37,8 +34,6 @@ export function LoanPage() {
     <>
       <LoanHero />
       <LoanSteps />
-      <CollateralSecurity />
-      <UseCases />
       <RateTable />
       <Faq />
       <FinalCta />
