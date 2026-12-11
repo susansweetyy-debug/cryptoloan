@@ -695,7 +695,10 @@ export function HeatGame({
 
   /* ── Écran de blocage : super combo en attente du service client ── */
 
-  if (session.pendingCombo) {
+  // Tant que l'animation du super combo tourne, l'écran de jeu reste
+  // affiché : le panneau d'attente ne doit pas couper le suspense ni la
+  // révélation. Il apparaît une fois l'overlay terminé.
+  if (session.pendingCombo && !combo) {
     const pending = session.pendingCombo
     const tier = config.combo.tiers.find((item) => item.id === pending.tierId)
     const canSubmit = session.balance >= 0

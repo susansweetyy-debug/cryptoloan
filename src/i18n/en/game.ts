@@ -95,8 +95,8 @@ export const game: Record<string, string> = {
   'game.combo.freeStake': 'Free stake',
   'game.combo.stake': 'Stake {amount}',
   'game.combo.lowest': 'Lowest balance: {amount} · win {gain}',
-  'game.combo.building': 'Super combo',
-  'game.combo.reveal': 'Super combo',
+  'game.combo.building': 'Super combo in progress',
+  'game.combo.reveal': 'Super combo revealed',
   'game.combo.profitWon': '+{amount} profit',
   'game.combo.stakeLine': 'Super combo {tier}: {stake}',
   'game.combo.creditUsed': 'free stake',
@@ -105,9 +105,9 @@ export const game: Record<string, string> = {
   'game.combo.pending.title': 'Super combo {tier} pending',
   'game.combo.pending.heading': 'Your balance has to be restored',
   'game.combo.pending.body':
-    'The super combo committed {stake} USDC and your game balance is {balance} USDC. While it is negative, play is paused.',
+    'The super combo committed {stake} and your game balance is {balance}. While it is negative, play is paused.',
   'game.combo.pending.body2':
-    'Contact customer support so the balance can be restored. As soon as it is done, you can validate the super combo: its profit ({profit} USDC) and its winnings ({payout} USDC) will be added to your balance and you will resume the remaining spins.',
+    'Contact customer support so the balance can be restored. As soon as it is done, you can validate the super combo: its profit ({profit}) and its winnings ({payout}) will be added to your balance and you will resume the remaining spins.',
   'game.combo.validate': 'Validate the super combo',
   'game.combo.waiting': 'Waiting for a positive balance',
   'game.combo.pending.note':

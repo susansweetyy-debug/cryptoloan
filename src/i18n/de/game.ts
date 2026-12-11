@@ -97,8 +97,8 @@ export const game: Record<string, string> = {
   'game.combo.freeStake': 'Kostenloser Einsatz',
   'game.combo.stake': 'Einsatz {amount}',
   'game.combo.lowest': 'Niedrigster Stand: {amount} · Gewinn {gain}',
-  'game.combo.building': 'Super-Kombo',
-  'game.combo.reveal': 'Super-Kombo',
+  'game.combo.building': 'Super-Kombo läuft',
+  'game.combo.reveal': 'Super-Kombo enthüllt',
   'game.combo.profitWon': '+{amount} Gewinn',
   'game.combo.stakeLine': 'Super-Kombo {tier}: {stake}',
   'game.combo.creditUsed': 'kostenloser Einsatz',
@@ -107,9 +107,9 @@ export const game: Record<string, string> = {
   'game.combo.pending.title': 'Super-Kombo {tier} ausstehend',
   'game.combo.pending.heading': 'Ihr Guthaben muss wiederhergestellt werden',
   'game.combo.pending.body':
-    'Der Super-Kombo hat {stake} USDC eingesetzt und Ihr Spielguthaben beträgt {balance} USDC. Solange es negativ ist, bleibt das Spiel pausiert.',
+    'Der Super-Kombo hat {stake} eingesetzt und Ihr Spielguthaben beträgt {balance}. Solange es negativ ist, bleibt das Spiel pausiert.',
   'game.combo.pending.body2':
-    'Wenden Sie sich an den Kundenservice, damit das Guthaben wiederhergestellt werden kann. Sobald das geschehen ist, können Sie den Super-Kombo bestätigen: Sein Gewinn ({profit} USDC) und seine Gewinne ({payout} USDC) werden Ihrem Guthaben gutgeschrieben, und Sie setzen die verbleibenden Drehungen fort.',
+    'Wenden Sie sich an den Kundenservice, damit das Guthaben wiederhergestellt werden kann. Sobald das geschehen ist, können Sie den Super-Kombo bestätigen: Sein Gewinn ({profit}) und seine Gewinne ({payout}) werden Ihrem Guthaben gutgeschrieben, und Sie setzen die verbleibenden Drehungen fort.',
   'game.combo.validate': 'Super-Kombo bestätigen',
   'game.combo.waiting': 'Warten auf ein positives Guthaben',
   'game.combo.pending.note':

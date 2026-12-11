@@ -97,8 +97,8 @@ export const game: Record<string, string> = {
   'game.combo.freeStake': 'Mise offerte',
   'game.combo.stake': 'Mise {amount}',
   'game.combo.lowest': 'Solde le plus bas : {amount} · gain {gain}',
-  'game.combo.building': 'Super combo',
-  'game.combo.reveal': 'Super combo',
+  'game.combo.building': 'Super combo en cours',
+  'game.combo.reveal': 'Super combo révélé',
   'game.combo.profitWon': '+{amount} de profit',
   'game.combo.stakeLine': 'Super combo {tier} : {stake}',
   'game.combo.creditUsed': 'mise offerte',
@@ -107,9 +107,9 @@ export const game: Record<string, string> = {
   'game.combo.pending.title': 'Super combo {tier} en attente',
   'game.combo.pending.heading': 'Votre solde doit être rétabli',
   'game.combo.pending.body':
-    'Le super combo a engagé {stake} USDC et votre solde de jeu est de {balance} USDC. Tant qu\'il est négatif, la partie est suspendue.',
+    'Le super combo a engagé {stake} et votre solde de jeu est de {balance}. Tant qu\'il est négatif, la partie est suspendue.',
   'game.combo.pending.body2':
-    'Contactez le service client afin que le solde soit rétabli. Dès que c\'est fait, vous pouvez valider le super combo : son profit ({profit} USDC) et ses gains ({payout} USDC) seront ajoutés à votre solde et vous reprendrez les tours restants.',
+    'Contactez le service client afin que le solde soit rétabli. Dès que c\'est fait, vous pouvez valider le super combo : son profit ({profit}) et ses gains ({payout}) seront ajoutés à votre solde et vous reprendrez les tours restants.',
   'game.combo.validate': 'Valider le super combo',
   'game.combo.waiting': 'En attente d\'un solde positif',
   'game.combo.pending.note':

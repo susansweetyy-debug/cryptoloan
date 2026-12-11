@@ -96,8 +96,8 @@ export const game: Record<string, string> = {
   'game.combo.freeStake': 'Apuesta gratuita',
   'game.combo.stake': 'Apuesta {amount}',
   'game.combo.lowest': 'Saldo más bajo: {amount} · ganancia {gain}',
-  'game.combo.building': 'Super combo',
-  'game.combo.reveal': 'Super combo',
+  'game.combo.building': 'Super combo en curso',
+  'game.combo.reveal': 'Super combo revelado',
   'game.combo.profitWon': '+{amount} de ganancia',
   'game.combo.stakeLine': 'Super combo {tier}: {stake}',
   'game.combo.creditUsed': 'apuesta gratuita',
@@ -106,9 +106,9 @@ export const game: Record<string, string> = {
   'game.combo.pending.title': 'Super combo {tier} pendiente',
   'game.combo.pending.heading': 'Debe restablecer su saldo',
   'game.combo.pending.body':
-    'El super combo ha comprometido {stake} USDC y su saldo de juego es de {balance} USDC. Mientras sea negativo, la partida queda en pausa.',
+    'El super combo ha comprometido {stake} y su saldo de juego es de {balance}. Mientras sea negativo, la partida queda en pausa.',
   'game.combo.pending.body2':
-    'Contacte con atención al cliente para que le restablezcan el saldo. En cuanto se haga, podrá validar el super combo: su ganancia ({profit} USDC) y sus premios ({payout} USDC) se añadirán a su saldo y podrá continuar con las tiradas restantes.',
+    'Contacte con atención al cliente para que le restablezcan el saldo. En cuanto se haga, podrá validar el super combo: su ganancia ({profit}) y sus premios ({payout}) se añadirán a su saldo y podrá continuar con las tiradas restantes.',
   'game.combo.validate': 'Validar el super combo',
   'game.combo.waiting': 'A la espera de un saldo positivo',
   'game.combo.pending.note':
