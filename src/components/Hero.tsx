@@ -18,18 +18,15 @@ export function Hero() {
           </h1>
 
           <p className="text-balance mx-auto mt-5 max-w-[820px] text-[17px] leading-[26px] text-secondary sm:text-[22px] sm:leading-[32px]">
-            Simulez le montant, la durée, les intérêts estimés et la garantie requise avant de déposer une demande.
+            Déposez une demande de prêt en USDC adossé à vos cryptos, examinée par notre équipe.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Button href="/pret" size="lg" className="bg-gradient-to-r from-brand to-[#3AA9FF]">
-              Simuler mon prêt
+            <Button href="/pret/demande" size="lg" className="bg-gradient-to-r from-brand to-[#3AA9FF]">
+              Déposer une demande
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
                 <path d="M5 12h14m0 0-6-6m6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-            </Button>
-            <Button href="/pret/demande" size="lg" variant="outline" className="max-sm:hidden">
-              Déposer une demande
             </Button>
           </div>
 

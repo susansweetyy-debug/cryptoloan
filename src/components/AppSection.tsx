@@ -3,8 +3,8 @@ import { PhoneMockup } from './Mockups'
 
 const features = [
   {
-    title: 'Simulez les conditions du prêt',
-    description: 'Comparez montant, durée, APR, mensualité estimée et garantie requise.',
+    title: 'Découvrez les conditions du prêt',
+    description: 'Consultez les informations sur la durée, les taux et la garantie après examen de votre demande.',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
         <circle cx="12" cy="12" r="9" />
@@ -56,7 +56,7 @@ export function AppSection() {
               Comprenez chaque étape avant de vous engager
             </h2>
             <p className="mt-4 max-w-[520px] text-[16px] leading-[24px] text-secondary sm:text-[18px]">
-              Estimez le coût du crédit et le risque lié à la garantie. La demande reste soumise à l’examen de l’équipe.
+              Comprenez le fonctionnement du prêt et les risques liés à la garantie. Chaque demande est examinée par l’équipe.
             </p>
 
             <div className="mt-10 space-y-7">

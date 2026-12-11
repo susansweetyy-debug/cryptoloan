@@ -75,7 +75,7 @@ export function PhoneMockup({ className = '' }: { className?: string }) {
         </div>
 
         <div className="px-5 pt-8">
-          <p className="text-[12px] text-secondary">Exemple de simulation · indicatif</p>
+          <p className="text-[12px] text-secondary">Demande de prêt · exemple</p>
           <p className="mt-2 text-[26px] leading-[30px] font-semibold tracking-[-0.4px] text-primary">
             20 000 <span className="text-[15px] font-medium text-secondary">USDC</span>
           </p>
@@ -92,7 +92,7 @@ export function PhoneMockup({ className = '' }: { className?: string }) {
           </div>
           <div className="mt-3 flex items-center justify-between text-[12px]">
             <span className="text-secondary">Garantie requise</span>
-            <span className="font-semibold text-primary">Calculée à la simulation</span>
+            <span className="font-semibold text-primary">Confirmée après examen</span>
           </div>
         </div>
         <div className="mx-5 mt-4 rounded-[12px] border border-brand/20 bg-brand/10 p-3">
@@ -124,7 +124,7 @@ export function LaptopMockup() {
               <span className="text-[11px] font-semibold text-primary">Cryptoloan</span>
             </span>
             <span className="hidden gap-3 text-[11px] text-secondary sm:flex">
-              <span>Simulation</span>
+              <span>Demande</span>
               <span>Garantie</span>
               <span>Demandes</span>
               <span>FAQ</span>
@@ -134,7 +134,7 @@ export function LaptopMockup() {
                 Rechercher
               </span>
               <span className="rounded-full bg-brand/90 px-2.5 py-1 text-[10px] font-semibold text-white">
-                Simuler
+                Demander
               </span>
               <span className="rounded-full bg-white/8 px-2.5 py-1 text-[10px] font-medium text-secondary">
                 Prêt crypto
@@ -146,7 +146,7 @@ export function LaptopMockup() {
           {/* dashboard body */}
           <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
             <div>
-              <p className="text-[11px] text-secondary">Montant du prêt simulé</p>
+              <p className="text-[11px] text-secondary">Montant demandé</p>
               <p className="mt-1 text-[24px] font-semibold tracking-[-0.4px] text-primary">
                 20 000 <span className="text-[13px] font-medium text-secondary">USDC</span>
               </p>
@@ -162,7 +162,7 @@ export function LaptopMockup() {
             </div>
 
             <div className="rounded-[10px] border border-white/6 bg-ink-900 p-4">
-              <p className="text-[12px] font-semibold text-primary">Aperçu de la simulation</p>
+              <p className="text-[12px] font-semibold text-primary">Aperçu de la demande</p>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 {[
                   ['Actif de garantie', 'BTC'],

@@ -1,9 +1,9 @@
 const steps = [
   {
     n: '01',
-    title: 'Simulez votre prêt',
-    description: 'Choisissez le montant, la durée et l’actif de garantie pour consulter une estimation.',
-    meta: 'Simulation indicative',
+    title: 'Déposez votre demande',
+    description: 'Indiquez le montant souhaité, la durée et les informations sur la garantie envisagée.',
+    meta: 'Formulaire en ligne',
   },
   {
     n: '02',
@@ -34,7 +34,7 @@ export function LoanSteps() {
             Comment fonctionne une demande
           </h2>
           <p className="max-w-[420px] text-[15px] leading-[22px] text-secondary">
-            La simulation donne une estimation. Toute demande est examinée avant approbation et le retrait reste conditionné au dépôt de la garantie.
+            Toute demande est examinée avant approbation. Le retrait du prêt reste conditionné au dépôt préalable de la garantie.
           </p>
         </div>
 

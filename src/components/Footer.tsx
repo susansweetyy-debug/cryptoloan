@@ -4,7 +4,6 @@ const groups = [
   {
     title: 'Prêt',
     links: [
-      { label: 'Simuler un prêt', href: '/pret' },
       { label: 'Déposer une demande', href: '/pret/demande' },
       { label: 'Taux et garantie', href: '/pret#taux' },
       { label: 'Créer un compte', href: '/inscription' },
@@ -79,7 +78,7 @@ export function Footer() {
         <div className="mt-8 border-t border-white/8 py-8">
           <p className="text-[13px] leading-5 text-muted">© 2026 Cryptoloan. Tous droits réservés.</p>
           <p className="mt-3 max-w-3xl text-[12px] leading-5 text-muted">
-            Les simulations et prix d’actifs sont indicatifs. Un prêt comporte un risque de perte de la garantie si son seuil de liquidation est atteint. Toute demande est soumise à examen.
+            Un prêt comporte un risque de perte de la garantie si son seuil de liquidation est atteint. Toute demande est soumise à examen.
           </p>
         </div>
       </div>

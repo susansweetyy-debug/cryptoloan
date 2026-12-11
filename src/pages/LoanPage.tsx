@@ -16,7 +16,7 @@ function FinalCta() {
                 Demandez votre prêt aujourd&apos;hui
               </h2>
               <p className="mt-4 text-[16px] leading-[24px] text-secondary">
-                Simulation indicative. Toute demande est soumise à examen ; après approbation, le retrait nécessite le dépôt préalable de la garantie.
+                Toute demande est soumise à examen ; après approbation, le retrait nécessite le dépôt préalable de la garantie.
               </p>
             </div>
             <Button href="/pret/demande" size="lg">

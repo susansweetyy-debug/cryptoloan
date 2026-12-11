@@ -36,13 +36,12 @@ export const nav: NavItem[] = [
       {
         heading: 'Cryptoloan',
         links: [
-          { label: 'Simuler un prêt', href: '/pret' },
           { label: 'Déposer une demande', href: '/pret/demande' },
         ],
       },
     ],
   },
-  { label: 'Prêt crypto', href: '/pret' },
+  { label: 'Prêt crypto', href: '/pret/demande' },
   { label: 'Jeux', href: '/jeux' },
 ]
 
@@ -55,7 +54,7 @@ export const faqs: Faq[] = [
   {
     question: 'Comment fonctionne un prêt adossé à des cryptos ?',
     answer: [
-      'Vous choisissez un montant, une durée et un actif parmi les garanties proposées. La simulation estime les intérêts, les mensualités et la quantité de garantie requise.',
+      'Vous déposez une demande en indiquant le montant souhaité, la durée et l’actif envisagé comme garantie. L’équipe examine votre dossier et vous communique les conditions applicables.',
       'La garantie est immobilisée pour couvrir le prêt. Elle ne constitue pas un frais et reste soumise au risque de variation de valeur et de liquidation.',
     ],
   },
@@ -70,21 +69,20 @@ export const faqs: Faq[] = [
   {
     question: 'Quels sont les taux et les frais ?',
     answer: [
-      'L’APR affiché par la simulation varie selon l’actif de garantie et la durée. Les chiffres de prix des actifs sont indicatifs.',
-      'Le simulateur détaille les intérêts et les frais de réseau estimés. Les conditions définitives doivent être confirmées avant tout engagement.',
+      'Le taux varie selon l’actif de garantie et la durée. Les conditions applicables, les intérêts et les frais éventuels sont confirmés après examen du dossier.',
     ],
   },
   {
     question: 'Que se passe-t-il si la valeur de la garantie baisse ?',
     answer: [
-      'La valeur de la garantie peut varier. La simulation indique un seuil de liquidation calculé à partir des paramètres actuels ; si ce seuil est atteint, la garantie peut être liquidée.',
+      'La valeur de la garantie peut varier. Si le seuil de liquidation applicable est atteint, la garantie peut être liquidée.',
       'Les prix affichés sont indicatifs et une évolution rapide du marché peut modifier le risque réel.',
     ],
   },
   {
-    question: 'Quels actifs et montants puis-je simuler ?',
+    question: 'Quels actifs et montants puis-je demander ?',
     answer: [
-      'La grille actuelle propose BTC, ETH, SOL, CRO, USDC et USDT comme garanties, pour des demandes de 1 000 à 250 000 USDC sur 6 à 36 mois.',
+      'Les actifs de garantie proposés sont BTC, ETH, SOL, CRO, USDC et USDT. Les demandes vont de 1 000 à 250 000 USDC sur 6 à 36 mois.',
       'L’éligibilité et les conditions finales restent soumises à l’examen de la demande.',
     ],
   },
@@ -157,20 +155,20 @@ export const trustStats = [
   },
   {
     value: '1 000–250 000',
-    label: 'USDC simulables',
+    label: 'USDC par demande',
     detail: 'Le montant demandé reste soumis à l’examen du dossier.',
     compact: false,
   },
   {
     value: '6–36 mois',
     label: 'durées proposées',
-    detail: 'Choisissez une durée et comparez la mensualité estimée.',
+    detail: 'Les durées proposées sont confirmées lors de l’examen de votre demande.',
     compact: false,
   },
   {
     value: 'APR + garantie',
-    label: 'visibles dans la simulation',
-    detail: 'Consultez les intérêts estimés, le collatéral requis et le seuil de liquidation.',
+    label: 'communiqués après examen',
+    detail: 'Les intérêts, la garantie requise et les conditions du prêt sont communiqués après examen.',
     compact: false,
   },
 ]
