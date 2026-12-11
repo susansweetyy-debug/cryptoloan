@@ -56,19 +56,12 @@ Project URL** : les clés ne permettent pas de le déduire.
 > colle uniquement la nouvelle clé secrète dans les variables d'environnement
 > de Render — jamais dans le dépôt, qui est public.
 
-### Table de sonde (une ligne de SQL, pour que `/health` soit vert)
+### Sonde de santé
 
-L'API interroge la table `healthcheck` à chaque appel de `/health`. Elle
-n'existe pas encore : le statut HTTP reste `200`, mais le champ `database`
-indique une erreur. À exécuter dans *SQL Editor* de Supabase :
-
-```sql
-create table if not exists healthcheck (
-  id int primary key default 1,
-  checked_at timestamptz not null default now()
-);
-insert into healthcheck (id) values (1) on conflict do nothing;
-```
+`/health` interroge l'API d'administration de Supabase : elle vérifie à la fois
+que le projet répond et que la clé de service est valide. Aucune table
+supplémentaire n'est nécessaire. La sonde doit renvoyer
+`{"status":"ok", …, "database":"ok"}`.
 
 ---
 
@@ -178,6 +171,35 @@ identifiants SMTP dans le dépôt ni dans les variables `VITE_*`.
 Avant de considérer la délivrabilité validée, vérifier dans Brevo que les
 tentatives SMTP depuis Supabase ne sont pas bloquées par la restriction des IP
 non autorisées.
+
+### Ce que fait la connexion une fois le client connecté
+
+La session Supabase est partagée par toute l'application (`src/lib/auth.tsx`) :
+
+- l'en-tête affiche l'adresse e-mail du compte et un bouton **Log out** ;
+- l'accueil propose « Mon compte » au lieu de « Sign up / Log in » ;
+- la page `/compte` affiche l'identité du compte, ses demandes de prêt, un
+  changement de mot de passe et la déconnexion.
+
+Le jeton d'accès accompagne les appels à l'API : le serveur le vérifie et
+**rattache le compte à la session de jeu** (cookie `cl_session`). Les demandes
+de prêt suivent alors le compte, y compris depuis un autre navigateur, et le
+back-office `/admin` affiche l'e-mail et le téléphone du client. À la
+déconnexion, le compte est détaché de la session.
+
+> ⚠️ Les variables `VITE_*` sont lues **au moment du build** : après un
+> changement de clé Supabase, il faut redéployer Vercel (et Render pour la clé
+> secrète), pas seulement redémarrer l'API.
+
+### Redéployer le correctif de connexion
+
+```powershell
+git push origin main
+```
+
+- **Render** : *Auto-Deploy* → *Deploy latest commit* (l'API change aussi).
+- **Vercel** : le déploiement production se déclenche automatiquement sur le
+  push ; sinon *Deployments → ⋯ → Redeploy*.
 
 ---
 
