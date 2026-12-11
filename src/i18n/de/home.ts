@@ -1,10 +1,9 @@
 /** home — de */
 export const home: Record<string, string> = {
   /* Hero */
-  'home.hero.kicker': 'Durch Krypto besicherte Kredite',
-  'home.hero.title': 'Erhalten Sie einen USDC-Kredit, gesichert durch Ihre Krypto',
-  'home.hero.subtitle':
-    'Reichen Sie einen USDC-Kreditantrag ein, gesichert durch Ihre Krypto — jeder Antrag wird von unserem Team geprüft.',
+  'home.hero.prefix': 'Leihen Sie bis zu',
+  'home.hero.amount': '8.000 $',
+  'home.hero.suffix': 'mit flexibler Rückzahlung, schnellen Entscheidungen und klaren Abläufen bei jedem Schritt.',
   'home.hero.cta': 'Jetzt beantragen',
 
   /* Bannière supérieure */

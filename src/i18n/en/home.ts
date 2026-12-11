@@ -1,10 +1,9 @@
 /** home — en */
 export const home: Record<string, string> = {
   /* Hero */
-  'home.hero.kicker': 'Crypto-backed loans',
-  'home.hero.title': 'Get a USDC loan backed by your crypto',
-  'home.hero.subtitle':
-    'Submit a USDC loan request backed by your crypto — every application is reviewed by our team.',
+  'home.hero.prefix': 'Borrow',
+  'home.hero.amount': 'up to $8,000',
+  'home.hero.suffix': 'with flexible repayments, fast approvals, and clarity at every step.',
   'home.hero.cta': 'Apply now',
 
   /* Bannière supérieure */
