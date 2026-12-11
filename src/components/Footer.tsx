@@ -15,7 +15,7 @@ const groups = [
     titleKey: 'footer.group.understand',
     links: [
       { labelKey: 'footer.link.how', href: '/pret#pretapes' },
-      { labelKey: 'footer.link.faq', href: '/#faq' },
+      { labelKey: 'footer.link.faq', href: '/pret#faq' },
     ],
   },
   {

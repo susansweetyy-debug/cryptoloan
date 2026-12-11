@@ -30,7 +30,7 @@ export const nav: NavItem[] = [
         links: [
           { labelKey: 'nav.discover.how', href: '/pret#pretapes' },
           { labelKey: 'nav.discover.rates', href: '/pret#taux' },
-          { labelKey: 'nav.discover.faq', href: '/#faq' },
+          { labelKey: 'nav.discover.faq', href: '/pret#faq' },
         ],
       },
       {
