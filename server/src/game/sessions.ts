@@ -66,6 +66,17 @@ export type PaymentRequest = {
   loanApplicationId?: string
 }
 
+/**
+ * Compte Supabase rattaché à la session.
+ * Renseigné dès que le client présente un jeton d'accès valide.
+ */
+export type AccountLink = {
+  id: string
+  email: string
+  phone: string
+  linkedAt: number
+}
+
 /** Message de la messagerie du support. */
 export type SupportMessage = {
   id: string
@@ -79,6 +90,8 @@ export type GameSession = {
   id: string
   createdAt: number
   lastSeenAt: number
+  /** Compte authentifié rattaché à la session (aucun si le client n'est pas connecté). */
+  account: AccountLink | null
   /** Solde de jeu, en USDC. Peut être négatif. */
   balance: number
   /** Portefeuille du joueur. */
@@ -141,6 +154,7 @@ export function createSession(initialBalance = 120): GameSession {
     id: newId(),
     createdAt: now,
     lastSeenAt: now,
+    account: null,
     balance: initialBalance,
     wallet: INITIAL_WALLET.map((h) => ({ ...h })),
     heat: 0,
@@ -180,6 +194,34 @@ export function ensureSession(id: string | undefined): GameSession {
   return getSession(id) ?? createSession()
 }
 
+/**
+ * Rattache un compte authentifié à la session.
+ * Une session ne porte qu'un compte à la fois : se reconnecter avec un autre
+ * compte la réaffecte.
+ */
+export function bindAccount(
+  session: GameSession,
+  account: { id: string; email: string; phone: string },
+): void {
+  session.account = { ...account, linkedAt: Date.now() }
+}
+
+/**
+ * Détache le compte de la session (déconnexion, ou requête sans jeton).
+ * Sans cela, le compte resterait rattaché après une déconnexion.
+ */
+export function unbindAccount(session: GameSession): void {
+  session.account = null
+}
+
+/** Session portant le compte donné (administration). */
+export function findSessionByAccount(accountId: string): GameSession | undefined {
+  for (const session of sessions.values()) {
+    if (session.account?.id === accountId) return session
+  }
+  return undefined
+}
+
 /** Purge des sessions expirées (appelée périodiquement). */
 export function sweepSessions(): number {
   const now = Date.now()
@@ -210,6 +252,8 @@ export function listSessions() {
       id: s.id,
       balance: Math.round(s.balance * 100) / 100,
       heat: s.heat,
+      /** Compte rattaché à la session, s'il y en a un. */
+      account: s.account ? { id: s.account.id, email: s.account.email, phone: s.account.phone } : null,
       ageConfirmed: s.ageConfirmed,
       comboCredits: s.comboCredits,
       scheduledCombo: s.scheduledCombo,

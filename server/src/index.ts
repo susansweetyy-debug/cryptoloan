@@ -2,6 +2,7 @@ import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import { allowedOrigins, env } from './env.js'
+import { withSession } from './http.js'
 import { supabase } from './supabase.js'
 import { adminRouter, gameRouter } from './game/routes.js'
 import { adminLoanRouter, loanRouter } from './loan/routes.js'
@@ -25,16 +26,25 @@ app.get('/health', async (_req, res) => {
   let database = 'unknown'
 
   try {
+    // La sonde interroge l'API d'administration de Supabase : elle vérifie à la
+    // fois que le projet répond et que la clé de service est valide.
     // Timeout court : la sonde Render doit répondre vite, même si Supabase
     // est injoignable. Sans cela, /health resterait bloqué et Render
     // considérerait le service comme dégradé.
-    const { error } = await supabase
-      .from('healthcheck')
-      .select('id')
-      .limit(1)
-      .abortSignal(AbortSignal.timeout(3000))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('délai dépassé')), 3000)
+    })
 
-    database = error ? `error: ${error.message}` : 'ok'
+    try {
+      const { error } = await Promise.race([
+        supabase.auth.admin.listUsers({ page: 1, perPage: 1 }),
+        timeout,
+      ])
+      database = error ? `error: ${error.message}` : 'ok'
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
   } catch (e) {
     database = `error: ${(e as Error).message}`
   }
@@ -46,6 +56,20 @@ app.get('/health', async (_req, res) => {
     database,
     timestamp: new Date().toISOString(),
   })
+})
+
+/**
+ * Résolution de la session et rattachement du compte authentifié.
+ *
+ * Placé avant les routeurs : la session (cookie `cl_session`) est résolue une
+ * fois, et le compte du client est rattaché à elle si la requête porte un
+ * jeton d'accès Supabase valide. Les routes lisent ensuite la session résolue.
+ */
+app.use(['/api/game', '/api/loan'], (req, res, next) => {
+  withSession(req, res).then(
+    () => next(),
+    (error) => next(error),
+  )
 })
 
 app.use('/api/game', gameRouter)

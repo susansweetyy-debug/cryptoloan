@@ -61,6 +61,12 @@ export type LoanCollateral = {
 export type LoanApplication = {
   id: string
   sessionId: string
+  /**
+   * Compte authentifié propriétaire de la demande. Renseigné si le client
+   * était connecté au moment du dépôt : la demande suit alors le compte,
+   * y compris depuis un autre navigateur.
+   */
+  accountId: string | null
   /** Montant emprunté, en USDC. */
   amount: number
   /** Durée en mois. */
@@ -103,6 +109,8 @@ export type LoanApplication = {
 
 const applications = new Map<string, LoanApplication>()
 const bySession = new Map<string, string[]>()
+/** Index par compte : les demandes suivent le client d'un appareil à l'autre. */
+const byAccount = new Map<string, string[]>()
 
 /* ── Formatage ─────────────────────────────────────────────────────── */
 
@@ -190,6 +198,7 @@ export function createApplication(
   const app: LoanApplication = {
     id: newId('loan'),
     sessionId: session.id,
+    accountId: session.account?.id ?? null,
     amount: quote.amount,
     months: quote.months,
     collateralSymbol: quote.symbol,
@@ -218,6 +227,12 @@ export function createApplication(
   list.unshift(app.id)
   bySession.set(session.id, list)
 
+  if (app.accountId) {
+    const accountList = byAccount.get(app.accountId) ?? []
+    accountList.unshift(app.id)
+    byAccount.set(app.accountId, accountList)
+  }
+
   notify(
     app,
     'decision',
@@ -237,6 +252,23 @@ export function listApplications(sessionId: string): LoanApplication[] {
     .filter((a): a is LoanApplication => Boolean(a))
 }
 
+/**
+ * Demandes visibles par le client : celles de sa session, plus celles
+ * rattachées à son compte — déposées depuis un autre navigateur.
+ */
+export function listApplicationsFor(
+  sessionId: string,
+  accountId?: string | null,
+): LoanApplication[] {
+  if (!accountId) return listApplications(sessionId)
+  const ids = new Set(bySession.get(sessionId) ?? [])
+  for (const id of byAccount.get(accountId) ?? []) ids.add(id)
+  return [...ids]
+    .map((id) => applications.get(id))
+    .filter((a): a is LoanApplication => Boolean(a))
+    .sort((a, b) => b.createdAt - a.createdAt)
+}
+
 export function findApplication(id: string): LoanApplication | undefined {
   return applications.get(id)
 }
@@ -249,9 +281,13 @@ export function listAllApplications(): LoanApplication[] {
 export function findApplicationForSession(
   sessionId: string,
   id: string,
+  accountId?: string | null,
 ): LoanApplication | undefined {
   const app = applications.get(id)
-  return app && app.sessionId === sessionId ? app : undefined
+  if (!app) return undefined
+  if (app.sessionId === sessionId) return app
+  if (accountId && app.accountId === accountId) return app
+  return undefined
 }
 
 /** Vue destinée au client. */
@@ -302,6 +338,7 @@ export function adminLoanView(app: LoanApplication) {
   return {
     ...loanView(app),
     sessionId: app.sessionId,
+    accountId: app.accountId,
   }
 }
 
@@ -309,8 +346,8 @@ export function adminLoanView(app: LoanApplication) {
  * Ligne « Prêt » du compte : récapitulatif de la demande active.
  * `null` si le client n'a aucune demande vivante.
  */
-export function activeLoanView(sessionId: string) {
-  const apps = listApplications(sessionId)
+export function activeLoanView(sessionId: string, accountId?: string | null) {
+  const apps = listApplicationsFor(sessionId, accountId)
   const active =
     apps.find((a) => a.status === 'approved' && !a.withdrawalRequestId) ?? apps[0] ?? null
   if (!active) return null
@@ -629,9 +666,9 @@ export function findApplicationByWithdrawalRequest(
 }
 
 /** Marque les notifications comme lues. */
-export function markNotificationsRead(sessionId: string): number {
+export function markNotificationsRead(sessionId: string, accountId?: string | null): number {
   let count = 0
-  for (const app of listApplications(sessionId)) {
+  for (const app of listApplicationsFor(sessionId, accountId)) {
     for (const notification of app.notifications) {
       if (!notification.readAt) {
         notification.readAt = Date.now()

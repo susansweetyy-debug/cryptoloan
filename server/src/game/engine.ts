@@ -53,6 +53,10 @@ export function snapshot(session: GameSession) {
     balance: round2(session.balance),
     wallet: session.wallet,
     heat: session.heat,
+    /** Compte connecté rattaché à la session (aucun si le client n'est pas connecté). */
+    account: session.account
+      ? { id: session.account.id, email: session.account.email, phone: session.account.phone }
+      : null,
     /** Mise automatique du prochain tour. */
     stake: nextStake(session),
     ageConfirmed: session.ageConfirmed,

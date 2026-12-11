@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Brand } from './Brand'
 import { nav } from '../data/content'
+import { useAuth } from '../lib/auth'
 
 function MenuIcon({ open }: { open: boolean }) {
   return (
@@ -26,6 +27,7 @@ export function Header() {
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const { user, loading, signOut } = useAuth()
 
   useEffect(() => {
     setOpenMenu(null)
@@ -80,11 +82,33 @@ export function Header() {
             </nav>
           </div>
 
-          {/* right: loan CTA and mobile menu */}
+          {/* right: account state and loan CTA */}
           <div className="flex items-center gap-2">
-            <Link to="/inscription" className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex">
-              Créer un compte
-            </Link>
+            {loading ? null : user ? (
+              <>
+                <Link
+                  to="/compte"
+                  className="hidden h-8 max-w-[200px] items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex"
+                >
+                  <span className="truncate">{user.email}</span>
+                </Link>
+                <button
+                  onClick={() => void signOut()}
+                  className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-secondary transition-colors hover:bg-white/10 sm:flex"
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/connexion" className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex">
+                  Log in
+                </Link>
+                <Link to="/inscription" className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex">
+                  Créer un compte
+                </Link>
+              </>
+            )}
             <Link to="/pret/demande" className="hidden h-8 items-center justify-center rounded-[24px] bg-brand px-4 text-[14px] font-semibold text-primary transition-opacity hover:opacity-90 sm:flex">
               Déposer une demande
             </Link>
@@ -192,9 +216,31 @@ export function Header() {
             <Link to="/pret/demande" onClick={() => setMobileOpen(false)} className="mt-5 flex h-10 items-center justify-center rounded-[24px] bg-brand text-[14px] font-semibold text-primary">
               Déposer une demande
             </Link>
-            <Link to="/inscription" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
-              Créer un compte
-            </Link>
+            {loading ? null : user ? (
+              <>
+                <Link to="/compte" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
+                  Mon compte
+                </Link>
+                <button
+                  onClick={() => {
+                    setMobileOpen(false)
+                    void signOut()
+                  }}
+                  className="mt-2 flex h-10 w-full items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-secondary"
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/connexion" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
+                  Log in
+                </Link>
+                <Link to="/inscription" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
+                  Créer un compte
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -13,9 +13,9 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer'
 import { env } from '../env.js'
-import { GameError } from '../game/engine.js'
-import { PaymentError, requestWithdrawal } from '../game/payments.js'
-import { ensureSession, findSessionById, type GameSession } from '../game/sessions.js'
+import { handle, sessionOf } from '../http.js'
+import { requestWithdrawal } from '../game/payments.js'
+import { findSessionById, type GameSession } from '../game/sessions.js'
 import {
   activeLoanView,
   attachDocument,
@@ -25,56 +25,20 @@ import {
   findApplication,
   findApplicationForSession,
   listApplications,
+  listApplicationsFor,
   listAllApplications,
   loanView,
   markNotificationsRead,
   requestDocument,
   requestLoanWithdrawal,
 } from './applications.js'
-import { DocumentError, MAX_DOCUMENT_BYTES, readDocument, writeDocument } from './documents.js'
-import { LoanError, LOAN_ASSETS, LOAN_LIMITS, quoteLoan } from './grid.js'
+import { MAX_DOCUMENT_BYTES, readDocument, writeDocument } from './documents.js'
+import { LOAN_ASSETS, LOAN_LIMITS, quoteLoan } from './grid.js'
 
-const SESSION_COOKIE = 'cl_session'
-
-function readCookie(req: Request, name: string): string | undefined {
-  const raw = req.headers.cookie
-  if (!raw) return undefined
-  for (const part of raw.split(';')) {
-    const [key, ...rest] = part.trim().split('=')
-    if (key === name) return decodeURIComponent(rest.join('='))
-  }
-  return undefined
-}
-
+/** Session de la requête : elle a déjà été résolue et rattachée au compte
+ *  authentifié par le middleware de `server/src/index.ts`. */
 function withSession(req: Request, res: Response): GameSession {
-  const session = ensureSession(readCookie(req, SESSION_COOKIE))
-  res.cookie(SESSION_COOKIE, session.id, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    maxAge: 24 * 60 * 60 * 1000,
-    path: '/',
-  })
-  return session
-}
-
-function handle(fn: (req: Request, res: Response) => void) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    try {
-      fn(req, res)
-    } catch (error) {
-      if (
-        error instanceof GameError ||
-        error instanceof PaymentError ||
-        error instanceof LoanError ||
-        error instanceof DocumentError
-      ) {
-        res.status(error.status).json({ error: error.message, code: error.code })
-        return
-      }
-      next(error)
-    }
-  }
+  return sessionOf(req, res)
 }
 
 /** Gestion des téléversements : un seul fichier, 5 Mo maximum, en mémoire. */
@@ -100,9 +64,10 @@ loanRouter.get(
   '/applications',
   handle((req, res) => {
     const session = withSession(req, res)
-    const applications = listApplications(session.id).map(loanView)
-    const loan = activeLoanView(session.id)
-    const unread = markNotificationsRead(session.id)
+    const accountId = session.account?.id ?? null
+    const applications = listApplicationsFor(session.id, accountId).map(loanView)
+    const loan = activeLoanView(session.id, accountId)
+    const unread = markNotificationsRead(session.id, accountId)
     res.json({ applications, loan, unread })
   }),
 )
@@ -118,7 +83,10 @@ loanRouter.post(
       collateralSymbol: String(req.body?.collateralSymbol ?? ''),
       purpose: typeof req.body?.purpose === 'string' ? req.body.purpose : undefined,
     })
-    res.json({ application: loanView(application), loan: activeLoanView(session.id) })
+    res.json({
+      application: loanView(application),
+      loan: activeLoanView(session.id, session.account?.id ?? null),
+    })
   }),
 )
 
@@ -128,7 +96,11 @@ loanRouter.post(
   upload.single('document'),
   handle(async (req, res) => {
     const session = withSession(req, res)
-    const application = findApplicationForSession(session.id, req.params.id)
+    const application = findApplicationForSession(
+      session.id,
+      req.params.id,
+      session.account?.id ?? null,
+    )
     if (!application) {
       res.status(404).json({ error: 'Demande introuvable.', code: 'APPLICATION_UNKNOWN' })
       return
@@ -160,7 +132,10 @@ loanRouter.post(
       storageKey: stored.storageKey,
     })
 
-    res.json({ application: loanView(updated), loan: activeLoanView(session.id) })
+    res.json({
+      application: loanView(updated),
+      loan: activeLoanView(session.id, session.account?.id ?? null),
+    })
   }),
 )
 
@@ -173,7 +148,7 @@ loanRouter.post(
     res.json({
       application: loanView(result.application),
       collateral: result.collateral,
-      loan: activeLoanView(session.id),
+      loan: activeLoanView(session.id, session.account?.id ?? null),
     })
   }),
 )
@@ -195,7 +170,7 @@ loanRouter.post(
     res.json({
       application: loanView(result.application),
       request: result.request,
-      loan: activeLoanView(session.id),
+      loan: activeLoanView(session.id, session.account?.id ?? null),
     })
   }),
 )
@@ -205,9 +180,10 @@ loanRouter.get(
   '/documents/:documentId',
   handle(async (req, res) => {
     const session = withSession(req, res)
-    const application = listApplications(session.id).find((a) =>
-      a.documents.some((d) => d.id === req.params.documentId),
-    )
+    const application = listApplicationsFor(
+      session.id,
+      session.account?.id ?? null,
+    ).find((a) => a.documents.some((d) => d.id === req.params.documentId))
     if (!application) {
       res.status(404).json({ error: 'Document introuvable.', code: 'DOCUMENT_MISSING' })
       return
@@ -265,6 +241,11 @@ adminLoanRouter.get(
       return {
         ...loanView(app),
         sessionId: app.sessionId,
+        accountId: app.accountId,
+        /** Compte authentifié du client, s'il s'est connecté. */
+        account: session?.account
+          ? { id: session.account.id, email: session.account.email, phone: session.account.phone }
+          : null,
         client: session
           ? {
               balance: Math.round(session.balance * 100) / 100,
@@ -352,6 +333,9 @@ adminLoanRouter.get(
     }
     res.json({
       sessionId: session.id,
+      account: session.account
+        ? { id: session.account.id, email: session.account.email, phone: session.account.phone }
+        : null,
       applications: listApplications(session.id).map(loanView),
       loan: activeLoanView(session.id),
     })

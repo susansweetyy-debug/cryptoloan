@@ -11,10 +11,10 @@
 
 import { Router, type Request, type Response, type NextFunction } from 'express'
 import { env } from '../env.js'
+import { handle, sessionOf } from '../http.js'
 import { supabase } from '../supabase.js'
 import { publicConfig, updateConfig } from './config.js'
 import {
-  GameError,
   confirmAge,
   grantComboCredits,
   playSpin,
@@ -27,7 +27,6 @@ import {
   transfer,
 } from './engine.js'
 import {
-  PaymentError,
   addSupportMessage,
   listSupportMessages,
   requestDeposit,
@@ -36,49 +35,15 @@ import {
   setPayoutSettings,
 } from './payments.js'
 import {
-  ensureSession,
   findSessionById,
   listSessions,
   type GameSession,
 } from './sessions.js'
 
-const SESSION_COOKIE = 'cl_session'
-
-function readCookie(req: Request, name: string): string | undefined {
-  const raw = req.headers.cookie
-  if (!raw) return undefined
-  for (const part of raw.split(';')) {
-    const [key, ...rest] = part.trim().split('=')
-    if (key === name) return decodeURIComponent(rest.join('='))
-  }
-  return undefined
-}
-
+/** Session de la requête : elle a déjà été résolue et rattachée au compte
+ *  authentifié par le middleware de `server/src/index.ts`. */
 function withSession(req: Request, res: Response): GameSession {
-  const session = ensureSession(readCookie(req, SESSION_COOKIE))
-  res.cookie(SESSION_COOKIE, session.id, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
-    maxAge: 24 * 60 * 60 * 1000,
-    path: '/',
-  })
-  return session
-}
-
-/** Enveloppe d'erreur : les messages du moteur sont déjà lisibles par le joueur. */
-function handle(fn: (req: Request, res: Response) => void) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    try {
-      fn(req, res)
-    } catch (error) {
-      if (error instanceof GameError || error instanceof PaymentError) {
-        res.status(error.status).json({ error: error.message, code: error.code })
-        return
-      }
-      next(error)
-    }
-  }
+  return sessionOf(req, res)
 }
 
 /* ── Espace joueur ──────────────────────────────────────────────── */

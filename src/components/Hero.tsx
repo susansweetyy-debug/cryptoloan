@@ -1,7 +1,10 @@
 import { Button } from './ui/Button'
 import { LaptopMockup, PhoneMockup } from './Mockups'
+import { useAuth } from '../lib/auth'
 
 export function Hero() {
+  const { user, loading } = useAuth()
+
   return (
     <section className="relative overflow-hidden bg-ink-900">
       {/* ambient glow */}
@@ -28,12 +31,20 @@ export function Hero() {
                 <path d="M5 12h14m0 0-6-6m6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </Button>
-            <Button href="/inscription" variant="outline" size="lg">
-              Sign up
-            </Button>
-            <Button href="/connexion" variant="outline" size="lg">
-              Log in
-            </Button>
+            {loading ? null : user ? (
+              <Button href="/compte" variant="outline" size="lg">
+                Mon compte
+              </Button>
+            ) : (
+              <>
+                <Button href="/inscription" variant="outline" size="lg">
+                  Sign up
+                </Button>
+                <Button href="/connexion" variant="outline" size="lg">
+                  Log in
+                </Button>
+              </>
+            )}
           </div>
 
           {/* mobile device preview */}
