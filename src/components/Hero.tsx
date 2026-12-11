@@ -28,6 +28,12 @@ export function Hero() {
                 <path d="M5 12h14m0 0-6-6m6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </Button>
+            <Button href="/inscription" variant="outline" size="lg">
+              Sign up
+            </Button>
+            <Button href="/connexion" variant="outline" size="lg">
+              Log in
+            </Button>
           </div>
 
           {/* mobile device preview */}
