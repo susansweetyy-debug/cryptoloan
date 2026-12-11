@@ -75,6 +75,7 @@ export const game: Record<string, string> = {
   /* Solde de jeu */
   'game.balance.label': 'Game balance',
   'game.profit.label': 'Sequence profit',
+  'game.category.result': 'Category: {category}',
   'game.balance.transferred': '{amount} transferred to your game balance.',
   'game.transfer.button': 'Transfer (+{amount})',
   'game.transfer.today': 'Transferred today: {today} / {limit}',

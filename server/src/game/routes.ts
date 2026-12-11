@@ -13,7 +13,7 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { env } from '../env.js'
 import { handle, sessionOf } from '../http.js'
 import { supabase } from '../supabase.js'
-import { publicConfig, updateConfig } from './config.js'
+import { adminConfig, persistGameConfig, publicConfig, updateConfig } from './config.js'
 import {
   confirmAge,
   grantComboCredits,
@@ -96,8 +96,7 @@ gameRouter.post(
   '/spin',
   handle((req, res) => {
     const session = withSession(req, res)
-    const tierId = typeof req.body?.tierId === 'string' ? req.body.tierId : undefined
-    const outcome = playSpin(session, tierId)
+    const outcome = playSpin(session)
     res.json({
       ...outcome,
       result: outcome.result,
@@ -328,15 +327,16 @@ adminRouter.post(
 /** Réglage des paramètres du jeu : mise, paliers, profits, séquences, support. */
 adminRouter.patch(
   '/game/config',
-  handle((req, res) => {
+  handle(async (req, res) => {
     updateConfig(req.body)
-    res.json({ config: publicConfig() })
+    await persistGameConfig()
+    res.json({ config: adminConfig() })
   }),
 )
 
 adminRouter.get(
   '/game/config',
   handle((_req, res) => {
-    res.json({ config: publicConfig() })
+    res.json({ config: adminConfig() })
   }),
 )

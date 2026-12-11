@@ -1,6 +1,6 @@
-# Module « Cryptoloan Heat »
+# Module « Crypto Jackpot »
 
-Jeu de casino à mise réelle : 5 cylindres × 3 lignes, gains en « façons », jauge de chaleur,
+Jeu de casino à mise réelle : 5 cylindres × 4 lignes, gains en « façons », jauge de chaleur,
 séquences obligatoires et super combo à quatre paliers. C'est le seul module de gamification de la
 plateforme.
 
@@ -18,8 +18,8 @@ mais les symboles ne sont pas des fruits ni des 7 : ce sont les cryptos de la pl
 
 | Symbole | Occurrence / case | Gains 3 / 4 / 5 alignés | Rôle |
 | --- | --- | --- | --- |
-| Pierre | 40 % | — | Symbole neutre, occupe le reste de la grille |
-| CRO | 18 % | ×0,5 · ×1,2 · ×4,5 | Fréquent, faible gain |
+| XRP | 40 % | — | Symbole neutre, occupe le reste de la grille |
+| USDC | 18 % | ×0,5 · ×1,2 · ×4,5 | Fréquent, faible gain |
 | DOGE | 15 % | ×0,7 · ×1,6 · ×7,5 | |
 | SOL | 11 % | ×1 · ×2,2 · ×10 | |
 | ETH | 8 % | ×1,2 · ×3 · ×15 | |

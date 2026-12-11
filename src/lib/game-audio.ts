@@ -408,3 +408,48 @@ export function playComboPending() {
   tone(audio, { freq: 247, duration: 0.3, type: 'square', gain: 0.08, delay: 0.16 })
   tone(audio, { freq: 165, duration: 0.45, type: 'square', gain: 0.07, delay: 0.32 })
 }
+
+const prizeRoots: Record<string, number> = {
+  crypto_win1: 392, crypto_win2: 440, crypto_win3: 494, crypto_win4: 587, crypto_win5: 659,
+  mini: 523, minor: 392, major: 330, grand: 262, jackpot: 196,
+}
+
+/** Signature de suspense propre à chaque famille de prix. */
+export function startPrizeSuspense(categoryId: string, durationMs = 1800): () => void {
+  const audio = ensureContext()
+  if (!audio || muted) return () => {}
+  const root = prizeRoots[categoryId] ?? 440
+  const started = audio.currentTime
+  const osc = audio.createOscillator()
+  const filter = audio.createBiquadFilter()
+  const gain = audio.createGain()
+  osc.type = categoryId === 'jackpot' || categoryId === 'grand' ? 'sawtooth' : 'triangle'
+  osc.frequency.setValueAtTime(root / 2, started)
+  osc.frequency.exponentialRampToValueAtTime(root, started + durationMs / 1000)
+  filter.type = 'lowpass'
+  filter.frequency.setValueAtTime(500, started)
+  filter.frequency.exponentialRampToValueAtTime(categoryId === 'jackpot' ? 3600 : 2200, started + durationMs / 1000)
+  gain.gain.setValueAtTime(0.0001, started)
+  gain.gain.exponentialRampToValueAtTime(categoryId === 'jackpot' ? 0.13 : 0.065, started + durationMs / 1000 * 0.8)
+  gain.gain.exponentialRampToValueAtTime(0.0001, started + durationMs / 1000 + 0.2)
+  osc.connect(filter); filter.connect(gain); gain.connect(master as GainNode)
+  osc.start(started); osc.stop(started + durationMs / 1000 + 0.25)
+  const pulse = window.setInterval(() => tone(audio, { freq: root / 2, duration: 0.12, type: 'sine', gain: categoryId === 'jackpot' ? 0.12 : 0.045 }), categoryId === 'jackpot' ? 380 : 650)
+  let stopped = false
+  return () => {
+    if (stopped) return
+    stopped = true
+    window.clearInterval(pulse)
+    try { gain.gain.cancelScheduledValues(audio.currentTime); gain.gain.setTargetAtTime(0.0001, audio.currentTime, 0.04) } catch { /* already stopped */ }
+  }
+}
+
+/** Accord de révélation distinct pour Crypto Wins, tiers et jackpot. */
+export function playPrizeReveal(categoryId: string) {
+  const audio = ensureContext()
+  if (!audio || muted) return
+  const root = prizeRoots[categoryId] ?? 440
+  const count = categoryId === 'jackpot' ? 6 : categoryId === 'grand' ? 5 : categoryId.startsWith('crypto_win') ? Number(categoryId.slice(-1)) + 1 : 3
+  for (let index = 0; index < count; index += 1) tone(audio, { freq: root * (1 + index * 0.25), duration: categoryId === 'jackpot' ? 0.55 : 0.28, type: categoryId === 'jackpot' ? 'sine' : 'triangle', gain: categoryId === 'jackpot' ? 0.16 : 0.1, delay: index * (categoryId === 'jackpot' ? 0.13 : 0.07) })
+  if (categoryId === 'jackpot' || categoryId === 'grand') noise(audio, { duration: 0.65, gain: 0.08, type: 'highpass', freq: 2500 })
+}

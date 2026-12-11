@@ -10,7 +10,7 @@
  * règles sont pilotées par le serveur (server/src/game/config.ts).
  */
 
-export type SymbolId = 'XRP' | 'CRO' | 'DOGE' | 'SOL' | 'ETH' | 'BTC' | 'CROWN'
+export type SymbolId = 'XRP' | 'USDC' | 'DOGE' | 'SOL' | 'ETH' | 'BTC' | 'CROWN'
 
 export type SymbolDef = {
   id: SymbolId
@@ -26,7 +26,7 @@ export type SymbolDef = {
 
 export const SYMBOL_DEFS: Record<SymbolId, SymbolDef> = {
   XRP: { id: 'XRP', label: 'XRP', color: '#23292F', p: 0.4, pays: null },
-  CRO: { id: 'CRO', label: 'CRO', color: '#0052FF', p: 0.18, pays: [0.5, 1.2, 4.5] },
+  USDC: { id: 'USDC', label: 'USDC', color: '#2775CA', p: 0.18, pays: [0.5, 1.2, 4.5] },
   DOGE: { id: 'DOGE', label: 'DOGE', color: '#C2A633', p: 0.15, pays: [0.7, 1.6, 7.5] },
   SOL: { id: 'SOL', label: 'SOL', color: '#14F195', p: 0.11, pays: [1.0, 2.2, 10] },
   ETH: { id: 'ETH', label: 'ETH', color: '#627EEA', p: 0.08, pays: [1.2, 3.0, 15] },
@@ -43,7 +43,7 @@ export const SYMBOL_IDS = Object.keys(SYMBOL_DEFS) as SymbolId[]
  */
 export const REFERENCE_RTP = 0.9192
 
-/** Colonnes 0..4, lignes 0..2. */
+/** Cinq colonnes et quatre lignes. */
 export type Grid = SymbolId[][]
 
 export type WinLine = {
@@ -92,12 +92,12 @@ function pickSymbol(rng: () => number): SymbolId {
   return 'XRP'
 }
 
-/** Tire une grille 5 × 3. Chaque case est tirée indépendamment. */
+/** Tire une grille 5 × 4. Chaque case est tirée indépendamment. */
 export function spinGrid(rng: () => number): Grid {
   const grid: Grid = []
   for (let reel = 0; reel < 5; reel += 1) {
     const column: SymbolId[] = []
-    for (let row = 0; row < 3; row += 1) column.push(pickSymbol(rng))
+    for (let row = 0; row < 4; row += 1) column.push(pickSymbol(rng))
     grid.push(column)
   }
   return grid

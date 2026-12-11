@@ -119,7 +119,10 @@ export type GameSession = {
     spinsTotal: number
     staked: number
     completed: number
+    /** Catégorie attribuée à chaque tour, définie au démarrage. */
+    plannedCategories: string[]
   }
+  jackpot: { freeSpinsRemaining: number; freeSpinTotal: number };
   /** Combo engagé en attente de validation (solde négatif). */
   pendingCombo: PendingCombo | null
   /** Paramètres de payout du joueur. */
@@ -166,7 +169,8 @@ export function createSession(initialBalance = 120): GameSession {
     withdrawalAmount: 0,
     comboCredits: 0,
     scheduledCombo: null,
-    sequence: { active: false, spinsDone: 0, spinsTotal: 0, staked: 0, completed: 0 },
+    sequence: { active: false, spinsDone: 0, spinsTotal: 0, staked: 0, completed: 0, plannedCategories: [] },
+    jackpot: { freeSpinsRemaining: 0, freeSpinTotal: 0 },
     pendingCombo: null,
     payout: { address: '', passwordHash: '', updatedAt: 0 },
     requests: [],
@@ -266,7 +270,13 @@ export function listSessions() {
             triggeredAt: s.pendingCombo.triggeredAt,
           }
         : null,
-      sequence: { ...s.sequence },
+      sequence: {
+        active: s.sequence.active,
+        spinsDone: s.sequence.spinsDone,
+        spinsTotal: s.sequence.spinsTotal,
+        staked: s.sequence.staked,
+        completed: s.sequence.completed,
+      },
       requests: s.requests.length,
       /** Demandes de paiement en attente, avec le détail (administration). */
       pendingRequests: s.requests

@@ -1,3 +1,5 @@
+import { supabase } from '../supabase.js'
+
 /**
  * Configuration du jeu « Crypto Jackpot ».
  *
@@ -67,6 +69,27 @@ export type ComboTier = {
   rtp: number
 }
 
+export type ComboCategory = {
+  id: string
+  label: string
+  kind: 'standard' | 'bonus' | 'super_combo'
+  /** Nombre d'apparitions par séquence. */
+  count: number
+  /** Profit net fixe en USDC ; null désigne une perte égale à la mise. */
+  profit: number | null
+  /** Tours imposés (numérotation à partir de 1). */
+  turns: number[]
+  /** Déficit affiché après engagement du Super Combo. */
+  cost: number
+}
+
+export type JackpotConfig = {
+  freeSpins: 4 | 5
+  triggerSymbol: 'CROWN'
+  triggerCount: number
+  coinValues: Record<'BTC' | 'USDC' | 'DOGE' | 'ETH' | 'SOL' | 'XRP', number>
+}
+
 /* ── Canaux de support ────────────────────────────────────────────── */
 
 export type SupportChannelId = 'whatsapp' | 'telegram' | 'email' | 'signal'
@@ -92,7 +115,10 @@ export type GameConfig = {
     bonus: Amount
     /** Un combo offert tous les N séquences terminées. */
     comboCreditEvery: number
+    /** Composition de la séquence, par catégorie de grille. */
+    categories: ComboCategory[]
   }
+  jackpot: JackpotConfig
   combo: {
     /** Les quatre paliers, du moins risqué au plus risqué. */
     tiers: ComboTier[]
@@ -135,6 +161,26 @@ export const DEFAULT_CONFIG: GameConfig = {
     // Profit de fin de séquence : part des mises de la séquence.
     bonus: { mode: 'percent', percent: 0.02, fixed: 50 },
     comboCreditEvery: 3,
+    categories: [
+      { id: 'loss', label: 'No win', kind: 'standard', count: 4, profit: null, turns: [], cost: 0 },
+      { id: 'crypto_win1', label: 'Crypto Win 1', kind: 'standard', count: 5, profit: 2, turns: [], cost: 0 },
+      { id: 'crypto_win2', label: 'Crypto Win 2', kind: 'standard', count: 3, profit: 5, turns: [], cost: 0 },
+      { id: 'crypto_win3', label: 'Crypto Win 3', kind: 'standard', count: 2, profit: 10, turns: [], cost: 0 },
+      { id: 'crypto_win4', label: 'Crypto Win 4', kind: 'standard', count: 1, profit: 25, turns: [], cost: 0 },
+      { id: 'crypto_win5', label: 'Crypto Win 5', kind: 'standard', count: 0, profit: 50, turns: [], cost: 0 },
+      { id: 'mini', label: 'Mini', kind: 'bonus', count: 2, profit: 10, turns: [], cost: 0 },
+      { id: 'minor', label: 'Minor', kind: 'bonus', count: 1, profit: 25, turns: [], cost: 0 },
+      { id: 'major', label: 'Major', kind: 'bonus', count: 1, profit: 75, turns: [], cost: 0 },
+      { id: 'grand', label: 'Grand', kind: 'bonus', count: 0, profit: 250, turns: [], cost: 0 },
+      { id: 'jackpot', label: 'Jackpot', kind: 'bonus', count: 1, profit: 0, turns: [], cost: 0 },
+      { id: 'super_combo', label: 'Super Combo', kind: 'super_combo', count: 0, profit: 100, turns: [], cost: 50 },
+    ],
+  },
+  jackpot: {
+    freeSpins: 4,
+    triggerSymbol: 'CROWN',
+    triggerCount: 3,
+    coinValues: { BTC: 10, USDC: 1, DOGE: 1, ETH: 5, SOL: 2, XRP: 1 },
   },
   combo: {
     tiers: [
@@ -269,6 +315,34 @@ function readEnvOverride(): Partial<GameConfig> {
 
 let current: GameConfig = deepMerge(DEFAULT_CONFIG, readEnvOverride())
 
+export async function loadPersistedGameConfig(): Promise<void> {
+  const { data, error } = await supabase
+    .from('game_settings')
+    .select('config')
+    .eq('id', 'crypto-jackpot')
+    .maybeSingle()
+  if (error) {
+    console.warn('Configuration Crypto Jackpot non chargée depuis Supabase :', error.message)
+    return
+  }
+  if (data?.config) {
+    try {
+      updateConfig(data.config)
+    } catch (error) {
+      console.error('Configuration Crypto Jackpot persistée invalide, valeurs par défaut utilisées :', error)
+    }
+  }
+}
+
+export async function persistGameConfig(): Promise<void> {
+  const { error } = await supabase.from('game_settings').upsert({
+    id: 'crypto-jackpot',
+    config: current,
+    updated_at: new Date().toISOString(),
+  })
+  if (error) throw new Error(`Impossible de sauvegarder la configuration du jeu : ${error.message}`)
+}
+
 export function getConfig(): GameConfig {
   return current
 }
@@ -301,7 +375,61 @@ export function updateConfig(patch: unknown): GameConfig {
     merged.combo.tiers = current.combo.tiers
   }
   merged.sequence.spins = Math.max(1, Math.floor(merged.sequence.spins))
+  if (!Array.isArray(merged.sequence.categories) || !merged.sequence.categories.length) {
+    merged.sequence.categories = current.sequence.categories
+  }
+  const incomingCategories = Array.isArray((patch as any)?.sequence?.categories) ? (patch as any).sequence.categories : []
+  merged.sequence.categories = current.sequence.categories.map((category) => {
+    const update = (patch as any)?.sequence?.categories?.find((item: unknown) =>
+      isPlainObject(item) && item.id === category.id,
+    )
+    const next = isPlainObject(update) ? deepMerge(category, update) : category
+    next.count = Math.max(0, Math.min(merged.sequence.spins, Math.floor(Number(next.count) || 0)))
+    next.profit = next.profit === null ? null : clamp(next.profit, 0, Number.MAX_SAFE_INTEGER, category.profit ?? 0)
+    next.cost = clamp(next.cost, 0, Number.MAX_SAFE_INTEGER, category.cost)
+    next.turns = Array.isArray(next.turns)
+      ? [...new Set(next.turns.map((turn: unknown) => Math.floor(Number(turn))).filter((turn: number) => turn >= 1 && turn <= merged.sequence.spins))].slice(0, next.count)
+      : []
+    return next
+  })
+  for (const item of incomingCategories) {
+    if (!isPlainObject(item) || typeof item.id !== 'string' || merged.sequence.categories.some((c) => c.id === item.id)) continue
+    const category = deepMerge<ComboCategory>({
+      id: item.id,
+      label: String(item.label ?? item.id),
+      kind: (['standard', 'bonus', 'super_combo'].includes(String(item.kind)) ? item.kind : 'standard') as ComboCategory['kind'],
+      count: 0,
+      profit: 0,
+      turns: [],
+      cost: 0,
+    }, item)
+    category.count = Math.max(0, Math.min(merged.sequence.spins, Math.floor(Number(category.count) || 0)))
+    category.profit = category.profit === null ? null : clamp(category.profit, 0, Number.MAX_SAFE_INTEGER, 0)
+    category.cost = clamp(category.cost, 0, Number.MAX_SAFE_INTEGER, 0)
+    category.turns = Array.isArray(category.turns) ? [...new Set(category.turns.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= merged.sequence.spins))].slice(0, category.count) : []
+    merged.sequence.categories.push(category)
+  }
+  const assignedTurns = merged.sequence.categories.flatMap((category) => category.turns)
+  if (new Set(assignedTurns).size !== assignedTurns.length) {
+    throw new Error('Un tour de séquence ne peut appartenir qu’à une seule catégorie.')
+  }
+  const categoryTotal = merged.sequence.categories.reduce((total, category) => total + category.count, 0)
+  if (categoryTotal !== merged.sequence.spins) {
+    throw new Error(`Les quotas des catégories doivent totaliser ${merged.sequence.spins} tours.`)
+  }
+  for (const category of merged.sequence.categories) {
+    if (category.turns.length > category.count) {
+      throw new Error(`Le nombre de tours imposés dépasse le quota de ${category.label}.`)
+    }
+  }
   merged.sequence.comboCreditEvery = Math.max(1, Math.floor(merged.sequence.comboCreditEvery))
+  const jackpotPatch = isPlainObject((patch as any)?.jackpot) ? (patch as any).jackpot : {}
+  merged.jackpot = {
+    freeSpins: Number(jackpotPatch.freeSpins) === 5 ? 5 : 4,
+    triggerSymbol: 'CROWN',
+    triggerCount: clamp(jackpotPatch.triggerCount ?? current.jackpot.triggerCount, 3, 5, current.jackpot.triggerCount),
+    coinValues: Object.fromEntries((['BTC','USDC','DOGE','ETH','SOL','XRP'] as const).map((coin) => [coin, clamp(jackpotPatch.coinValues?.[coin] ?? (coin === 'USDC' ? jackpotPatch.coinValues?.CRO : undefined) ?? current.jackpot.coinValues[coin], 0, 1_000_000, current.jackpot.coinValues[coin])])) as JackpotConfig['coinValues'],
+  }
   merged.limits.dailyTransfer = Math.max(0, merged.limits.dailyTransfer)
   merged.limits.dailyWithdrawal = Math.max(0, merged.limits.dailyWithdrawal)
   merged.limits.maxNegative = Math.max(0, merged.limits.maxNegative)
@@ -366,7 +494,11 @@ export function publicConfig() {
       spins: current.sequence.spins,
       bonus: { ...current.sequence.bonus },
       comboCreditEvery: current.sequence.comboCreditEvery,
+      // Le joueur reçoit les libellés pour afficher le résultat, sans connaître
+      // les quotas ou les positions planifiées de la séquence.
+      categories: current.sequence.categories.map(({ id, label, kind }) => ({ id, label, kind })),
     },
+    jackpot: { freeSpins: current.jackpot.freeSpins },
     combo: {
       minBalance: current.combo.minBalance,
       heatRequired: current.combo.heatRequired,
@@ -392,4 +524,9 @@ export function publicConfig() {
       channels: current.support.channels.map((c) => ({ ...c })),
     },
   }
+}
+
+/** Configuration complète, réservée aux routes d'administration protégées. */
+export function adminConfig() {
+  return structuredClone(current)
 }

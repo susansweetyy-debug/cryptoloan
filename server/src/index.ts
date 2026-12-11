@@ -8,6 +8,8 @@ import { adminRouter, gameRouter } from './game/routes.js'
 import { adminLoanRouter, loanRouter } from './loan/routes.js'
 import { loadPersistedApplications } from './loan/applications.js'
 import { sweepSessions } from './game/sessions.js'
+import { loadPersistedGameConfig } from './game/config.js'
+import { persistRegisteredCatalog } from './game/catalog.js'
 
 const app = express()
 
@@ -89,7 +91,7 @@ const sweeper = setInterval(() => {
 sweeper.unref?.()
 
 const port = env.PORT
-loadPersistedApplications()
+Promise.all([loadPersistedGameConfig(), persistRegisteredCatalog(), loadPersistedApplications()])
   .then(() => {
     app.listen(port, () => {
       console.log(`cryptoloan-api à l'écoute sur le port ${port}`)

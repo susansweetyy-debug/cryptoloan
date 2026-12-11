@@ -15,7 +15,8 @@
  */
 
 import { getConfig, findTier, resolveAmount, type Amount, type ComboTierId } from './config.js'
-import { spin, SYMBOL_DEFS, SYMBOL_IDS, REFERENCE_RTP, type Grid, type SpinResult } from './math.js'
+import { pickCombination } from './catalog.js'
+import { evaluateGrid, SYMBOL_DEFS, SYMBOL_IDS, REFERENCE_RTP, type Grid, type SpinResult } from './math.js'
 import { payoutView } from './payments.js'
 import type { GameSession, PendingCombo } from './sessions.js'
 
@@ -64,7 +65,14 @@ export function snapshot(session: GameSession) {
     comboCredits: session.comboCredits,
     transferToday: session.transferDay === dayKey() ? session.transferAmount : 0,
     withdrawalToday: session.withdrawalDay === dayKey() ? session.withdrawalAmount : 0,
-    sequence: { ...session.sequence },
+    sequence: {
+      active: session.sequence.active,
+      spinsDone: session.sequence.spinsDone,
+      spinsTotal: session.sequence.spinsTotal,
+      staked: session.sequence.staked,
+      completed: session.sequence.completed,
+    },
+    jackpot: { freeSpinsRemaining: session.jackpot.freeSpinsRemaining },
     /**
      * Super combo en attente de validation : le solde est négatif, le joueur
      * doit passer par le service client avant de pouvoir le valider.
@@ -150,6 +158,9 @@ export function transfer(session: GameSession, amount: number) {
 
 export function startSequence(session: GameSession) {
   const config = getConfig()
+  if (session.jackpot.freeSpinsRemaining > 0) {
+    throw new GameError('JACKPOT_ACTIVE', 'Terminez les tours gratuits Jackpot avant de commencer une nouvelle séquence.')
+  }
   if (session.pendingCombo) {
     throw new GameError(
       'COMBO_PENDING',
@@ -162,12 +173,34 @@ export function startSequence(session: GameSession) {
   if (session.balance < config.limits.minBalanceToPlay) {
     throw new GameError('BALANCE_LOW', 'Solde insuffisant pour ouvrir une séquence.')
   }
+  const configured = config.sequence.categories
+  const planned = Array(config.sequence.spins).fill('') as string[]
+  for (const category of configured) {
+    for (const turn of category.turns) {
+      if (turn >= 1 && turn <= planned.length && !planned[turn - 1]) planned[turn - 1] = category.id
+    }
+  }
+  const remaining: string[] = []
+  for (const category of configured) {
+    const pinned = planned.filter((id) => id === category.id).length
+    for (let count = pinned; count < category.count; count += 1) remaining.push(category.id)
+  }
+  for (let index = remaining.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(session.rng() * (index + 1))
+    ;[remaining[index], remaining[swapIndex]] = [remaining[swapIndex], remaining[index]]
+  }
+  let nextCategory = 0
+  for (let turn = 0; turn < planned.length; turn += 1) {
+    if (!planned[turn]) planned[turn] = remaining[nextCategory++] ?? 'standard'
+  }
+
   session.sequence = {
     active: true,
     spinsDone: 0,
     spinsTotal: config.sequence.spins,
     staked: 0,
     completed: session.sequence.completed,
+    plannedCategories: planned,
   }
 }
 
@@ -195,6 +228,12 @@ export type SpinOutcome = {
   /** Un combo offert a été crédité en fin de séquence. */
   creditGranted: boolean
   comboCredits: number
+  categoryId: string
+  combinationId: string
+  freeSpin: boolean
+  freeSpinsRemaining: number
+  freeSpinTotal: number
+  jackpotCoins: { symbol: string; amount: number; reel: number; row: number }[]
 }
 
 /**
@@ -203,9 +242,7 @@ export type SpinOutcome = {
  */
 function resolveTier(
   session: GameSession,
-  requested?: string,
 ): { tierId?: string; automatic: boolean } {
-  if (requested) return { tierId: requested, automatic: false }
   const nextTurn = session.sequence.spinsDone + 1
   const scheduled = session.scheduledCombo
   if (scheduled && scheduled.turn === nextTurn) {
@@ -218,7 +255,7 @@ function resolveTier(
   return { automatic: false }
 }
 
-export function playSpin(session: GameSession, tierId?: string): SpinOutcome {
+export function playSpin(session: GameSession): SpinOutcome {
   const config = getConfig()
   const now = Date.now()
 
@@ -234,6 +271,30 @@ export function playSpin(session: GameSession, tierId?: string): SpinOutcome {
       'Un super combo est en attente de validation : contactez le service client pour remettre votre solde à positif.',
     )
   }
+  if (session.jackpot.freeSpinsRemaining > 0) {
+    const combination = pickCombination('jackpot', session.rng)
+    const coinValues = config.jackpot.coinValues
+    const jackpotCoins = combination.grid.flatMap((column, reel) => column.flatMap((symbol, row) =>
+      symbol in coinValues ? [{ symbol, amount: coinValues[symbol as keyof typeof coinValues], reel, row }] : [],
+    ))
+    const freeSpinAmount = round2(jackpotCoins.reduce((sum, coin) => sum + coin.amount, 0))
+    session.jackpot.freeSpinTotal = round2(session.jackpot.freeSpinTotal + freeSpinAmount)
+    session.jackpot.freeSpinsRemaining -= 1
+    const finalFreeSpin = session.jackpot.freeSpinsRemaining === 0
+    const profit = finalFreeSpin ? session.jackpot.freeSpinTotal : 0
+    if (finalFreeSpin) {
+      session.balance = round2(session.balance + profit)
+      session.jackpot.freeSpinTotal = 0
+    }
+    const result = evaluateGrid(combination.grid, 0)
+    return {
+      result, balance: session.balance, heat: session.heat, stake: 0, profit, sequenceBonus: 0,
+      capped: false, creditUsed: false, pending: false, sequenceCompleted: false,
+      creditGranted: false, comboCredits: session.comboCredits, categoryId: 'jackpot',
+      combinationId: combination.id, freeSpin: true, freeSpinsRemaining: session.jackpot.freeSpinsRemaining,
+      freeSpinTotal: finalFreeSpin ? profit : session.jackpot.freeSpinTotal, jackpotCoins,
+    }
+  }
   if (!session.sequence.active) {
     throw new GameError('NO_SEQUENCE', 'Démarrez une séquence pour jouer.')
   }
@@ -245,12 +306,26 @@ export function playSpin(session: GameSession, tierId?: string): SpinOutcome {
   }
 
   const balanceBefore = session.balance
-  const { tierId: effectiveTierId, automatic } = resolveTier(session, tierId)
+  const categoryId = session.sequence.plannedCategories[session.sequence.spinsDone] ?? 'standard'
+  const category = config.sequence.categories.find((item) => item.id === categoryId)
+  const scheduled = resolveTier(session)
+  const effectiveTierId = category?.kind === 'super_combo'
+    ? config.combo.triggerTier
+    : scheduled.tierId
+  const automatic = category?.kind === 'super_combo' || scheduled.automatic
   const tier = effectiveTierId ? findTier(effectiveTierId) : undefined
   if (effectiveTierId && !tier) {
     throw new GameError('TIER_UNKNOWN', 'Palier de super combo inconnu.')
   }
 
+  const combination = pickCombination(categoryId, session.rng)
+  if (categoryId === 'jackpot') {
+    const crownCount = combination.grid.flat().filter((symbol) => symbol === config.jackpot.triggerSymbol).length
+    if (crownCount >= config.jackpot.triggerCount) {
+      session.jackpot.freeSpinsRemaining = config.jackpot.freeSpins
+      session.jackpot.freeSpinTotal = 0
+    }
+  }
   let stake = nextStake(session)
   let profit = 0
   let scale = 1
@@ -271,11 +346,13 @@ export function playSpin(session: GameSession, tierId?: string): SpinOutcome {
 
     // Mise du palier : part du solde ou montant fixe, plus le montant
     // supplémentaire qui porte le solde dans le négatif.
-    const engaged = round2(resolveAmount(tier.stake, balanceBefore) + tier.extraStake)
+    const engaged = round2(resolveAmount(tier.stake, balanceBefore) + (category?.kind === 'super_combo' ? category.cost : tier.extraStake))
     stake = engaged
     // Le profit du palier est exprimé en part de la mise engagée : le palier
     // reste ainsi neutre en espérance, quels que soient les réglages.
-    profit = round2(resolveAmount(tier.profit, engaged))
+    profit = category?.kind === 'super_combo'
+      ? round2(category.profit ?? 0)
+      : round2(resolveAmount(tier.profit, engaged))
     // Échelle de paiement : elle traduit le RTP visé du palier.
     scale = tier.rtp / REFERENCE_RTP
 
@@ -295,12 +372,16 @@ export function playSpin(session: GameSession, tierId?: string): SpinOutcome {
   // La mise est engagée : le solde part en négatif du montant du palier.
   session.balance = round2(session.balance - stake)
 
-  const result = spin(session.rng, stake, scale)
+  const result = evaluateGrid(combination.grid, stake, scale)
 
   // Plafond de gain : un tour ne peut jamais rapporter plus que ce que
   // l'administration a fixé.
   const cap = resolveAmount(config.limits.maxWin, balanceBefore)
-  let payout = result.payout
+  let payout = tier
+    ? result.payout
+    : category?.profit === null
+      ? 0
+      : round2(stake + (category?.profit ?? 0))
   let capped = false
   if (cap > 0 && payout > cap) {
     payout = cap
@@ -364,6 +445,12 @@ export function playSpin(session: GameSession, tierId?: string): SpinOutcome {
     sequenceCompleted,
     creditGranted,
     comboCredits: session.comboCredits,
+    categoryId,
+    combinationId: combination.id,
+    freeSpin: false,
+    freeSpinsRemaining: session.jackpot.freeSpinsRemaining,
+    freeSpinTotal: session.jackpot.freeSpinTotal,
+    jackpotCoins: [],
   }
 }
 

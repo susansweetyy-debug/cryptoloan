@@ -14,6 +14,23 @@ import type { Locale } from '../i18n/types'
 
 export type ComboTierId = 'mini' | 'minor' | 'major' | 'grand'
 
+export type CombinationCategory = {
+  id: string
+  label: string
+  kind: 'standard' | 'bonus' | 'super_combo'
+  count: number
+  profit: number | null
+  turns: number[]
+  cost: number
+}
+
+export type JackpotAdminConfig = {
+  freeSpins: 4 | 5
+  triggerSymbol: 'CROWN'
+  triggerCount: number
+  coinValues: Record<'BTC' | 'USDC' | 'DOGE' | 'ETH' | 'SOL' | 'XRP', number>
+}
+
 /** Un montant : part du solde du joueur, ou montant fixe en USDC. */
 export type Amount = {
   mode: 'percent' | 'fixed'
@@ -48,7 +65,9 @@ export type GameConfig = {
     spins: number
     bonus: Amount
     comboCreditEvery: number
+    categories: CombinationCategory[]
   }
+  jackpot: JackpotAdminConfig
   combo: {
     minBalance: number
     heatRequired: number
@@ -106,6 +125,7 @@ export type SessionState = {
     staked: number
     completed: number
   }
+  jackpot: { freeSpinsRemaining: number }
   /** Super combo en attente : le solde est négatif, le service client doit intervenir. */
   pendingCombo: {
     tierId: ComboTierId
@@ -179,6 +199,12 @@ export type SpinOutcome = {
   sequenceCompleted: boolean
   creditGranted: boolean
   comboCredits: number
+  categoryId: string
+  combinationId: string
+  freeSpin: boolean
+  freeSpinsRemaining: number
+  freeSpinTotal: number
+  jackpotCoins: { symbol: string; amount: number; reel: number; row: number }[]
   session: SessionState
 }
 
@@ -221,11 +247,11 @@ export async function startSequence(): Promise<SessionState> {
   return session
 }
 
-export async function playSpin(tierId?: ComboTierId): Promise<SpinOutcome> {
+export async function playSpin(): Promise<SpinOutcome> {
   return apiFetch<SpinOutcome>('/api/game/spin', {
     ...OPTIONS,
     method: 'POST',
-    body: tierId ? { tierId } : {},
+    body: {},
   })
 }
 

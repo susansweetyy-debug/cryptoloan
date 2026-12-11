@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import btcLogo from '../../assets/coin-logos/BTC.svg?url'
-import croLogo from '../../assets/coin-logos/CRO.svg?url'
-import dogeLogo from '../../assets/coin-logos/DOGE.svg?url'
-import ethLogo from '../../assets/coin-logos/ETH.svg?url'
-import solLogo from '../../assets/coin-logos/SOL.svg?url'
-import xrpLogo from '../../assets/coin-logos/XRP.svg?url'
+import btcLogo from '../../assets/coin-logos/BTC.png?url'
+import usdcLogo from '../../assets/coin-logos/USDC.png?url'
+import dogeLogo from '../../assets/coin-logos/DOGE.png?url'
+import ethLogo from '../../assets/coin-logos/ETH.png?url'
+import solLogo from '../../assets/coin-logos/SOL.png?url'
+import xrpLogo from '../../assets/coin-logos/XRP.png?url'
 import {
   fetchGameConfig,
   fetchSession,
@@ -13,7 +13,6 @@ import {
   startSequence as apiStartSequence,
   submitPendingCombo,
   type ComboTier,
-  type ComboTierId,
   type GameConfig,
   type SessionState,
   type SpinOutcome,
@@ -26,17 +25,20 @@ import {
   playBigWin,
   playClick,
   playComboReveal,
+  playPrizeReveal,
   playNoWin,
   playReelStop,
   playWin,
   setSoundEnabled,
   startComboSuspense,
+  startPrizeSuspense,
   startSpinSound,
   stopSpinSound,
   unlockAudio,
 } from '../../lib/game-audio'
 
 const REELS = 5
+const REEL_ROWS = 4
 /** Cellules rendues par bande défilante (3 visibles + tampon). */
 const STRIP_CELLS = 10
 /** Vitesse de défilement, en pixels par seconde. */
@@ -51,16 +53,16 @@ const BRAKE_MS = 620
 const COMBO_HOLD = 1650
 
 const INITIAL_GRID = [
-  ['XRP', 'CRO', 'DOGE'],
-  ['ETH', 'XRP', 'SOL'],
-  ['BTC', 'CROWN', 'CRO'],
-  ['DOGE', 'SOL', 'ETH'],
-  ['CRO', 'XRP', 'BTC'],
+  ['XRP', 'USDC', 'DOGE', 'ETH'],
+  ['ETH', 'XRP', 'SOL', 'BTC'],
+  ['BTC', 'CROWN', 'USDC', 'DOGE'],
+  ['DOGE', 'SOL', 'ETH', 'XRP'],
+  ['USDC', 'XRP', 'BTC', 'SOL'],
 ]
 
 const COIN_LOGOS: Record<string, string> = {
   BTC: btcLogo,
-  CRO: croLogo,
+  USDC: usdcLogo,
   DOGE: dogeLogo,
   ETH: ethLogo,
   SOL: solLogo,
@@ -211,6 +213,7 @@ export function HeatGame({
   const [combo, setCombo] = useState<ComboState | null>(null)
   const [soundOn, setSoundOn] = useState(isSoundEnabled)
   const [sequenceProfit, setSequenceProfit] = useState(0)
+  const [jackpotCounter, setJackpotCounter] = useState(0)
   const sequenceProfitRef = useRef(0)
 
   /* Références d'animation : mutées hors du cycle React. */
@@ -225,7 +228,7 @@ export function HeatGame({
       brakeFrom: 0,
       brakeTo: 0,
       brakeDur: BRAKE_MS,
-      result: ['', '', ''],
+      result: Array.from({ length: REEL_ROWS }, () => ''),
     })),
   )
   const bagsRef = useRef<string[][]>(Array.from({ length: REELS }, () => []))
@@ -241,6 +244,7 @@ export function HeatGame({
   const comboStopRef = useRef<(() => void) | null>(null)
   const spinningRef = useRef(false)
   const revealTimerRef = useRef<number | null>(null)
+  const jackpotCountTimerRef = useRef<number | null>(null)
 
   const symbolMap = useMemo(
     () => Object.fromEntries(symbols.map((s) => [s.id, s])) as Record<string, SymbolInfo>,
@@ -382,11 +386,11 @@ export function HeatGame({
       const extra = 2 + Math.floor(Math.random() * 4)
       const target = current + 3 + extra
 
-      bagSymbol(index, target + 4)
+      bagSymbol(index, target + REEL_ROWS)
       const bag = bagsRef.current[index]
-      bag[target] = reel.result[0]
-      bag[target + 1] = reel.result[1]
-      bag[target + 2] = reel.result[2]
+      for (let row = 0; row < REEL_ROWS; row += 1) {
+        bag[target + row] = reel.result[row]
+      }
 
       reel.brakeStart = now
       reel.brakeFrom = reel.offset
@@ -422,12 +426,18 @@ export function HeatGame({
     }
 
     const payout = outcome?.result.payout ?? 0
-    if (payout > 0) {
+    if (outcome?.freeSpin) {
+      playPrizeReveal('jackpot')
+    } else if (outcome && outcome.categoryId !== 'loss') {
+      playPrizeReveal(outcome.categoryId)
+    } else if (payout > 0) {
       if (payout >= 25) playBigWin()
       else playWin(payout)
     } else {
       playNoWin()
     }
+    comboStopRef.current?.()
+    comboStopRef.current = null
   }, [])
 
   const frame = useCallback(
@@ -532,7 +542,7 @@ export function HeatGame({
       setMessage(t('game.sequence.opened'))
     })
 
-  const spin = async (tierId?: ComboTierId) => {
+  const spin = async () => {
     if (spinningRef.current) return
     unlockAudio()
     spinningRef.current = true
@@ -541,17 +551,8 @@ export function HeatGame({
     setRevealed(false)
     outcomeRef.current = null
 
-    const tier = tierId ? (config?.combo.tiers.find((item) => item.id === tierId) ?? null) : null
-
-    if (tier) {
-      const state: ComboState = { tier, phase: 'build', profit: 0 }
-      comboRef.current = state
-      setCombo(state)
-      comboStopRef.current = startComboSuspense(3400)
-    } else {
-      comboRef.current = null
-      setCombo(null)
-    }
+    comboRef.current = null
+    setCombo(null)
 
     startSpinSound()
 
@@ -571,9 +572,26 @@ export function HeatGame({
     rafRef.current = window.requestAnimationFrame(frame)
 
     try {
-      const result = await playSpin(tierId)
+      const result = await playSpin()
       outcomeRef.current = result
       setOutcome(result)
+      if (result.freeSpin) {
+        if (jackpotCountTimerRef.current !== null) window.clearInterval(jackpotCountTimerRef.current)
+        let shown = jackpotCounter
+        const target = result.freeSpinTotal
+        const increment = Math.max(0.01, (target - shown) / 18)
+        jackpotCountTimerRef.current = window.setInterval(() => {
+          shown = Math.min(target, shown + increment)
+          setJackpotCounter(shown)
+          if (shown >= target && jackpotCountTimerRef.current !== null) {
+            window.clearInterval(jackpotCountTimerRef.current)
+            jackpotCountTimerRef.current = null
+          }
+        }, 45)
+        if (result.freeSpinsRemaining === 0) window.setTimeout(() => setJackpotCounter(0), 4200)
+      } else if (result.categoryId === 'jackpot') {
+        setJackpotCounter(0)
+      }
       saveSequenceProfit(
         sequenceProfitRef.current +
           result.result.payout +
@@ -582,7 +600,8 @@ export function HeatGame({
           result.stake,
       )
       applySession(result.session)
-      setMessage(describeSpin(result, tierId, config, t))
+      const categoryLabel = config?.sequence.categories.find((item) => item.id === result.categoryId)?.label
+      setMessage(describeSpin(result, config, t, categoryLabel))
 
       const serverGrid = result.result.grid as string[][]
       setGrid(serverGrid)
@@ -591,7 +610,20 @@ export function HeatGame({
       })
 
       const now = window.performance.now()
-      const hold = tier ? COMBO_HOLD : 0
+      const isSuperCombo = result.categoryId === 'super_combo'
+      const suspenseDuration = result.categoryId === 'jackpot' ? 2800 : result.freeSpin ? 900 : 1500
+      const tier = isSuperCombo
+        ? config?.combo.tiers.find((item) => item.id === config?.combo.triggerTier)
+        : undefined
+      if (tier) {
+        const comboState: ComboState = { tier, phase: 'build', profit: 0 }
+        comboRef.current = comboState
+        setCombo(comboState)
+        comboStopRef.current = startComboSuspense(3400)
+      } else if (result.categoryId !== 'loss') {
+        comboStopRef.current = startPrizeSuspense(result.categoryId, suspenseDuration)
+      }
+      const hold = isSuperCombo ? COMBO_HOLD : result.categoryId === 'jackpot' ? 1450 : result.freeSpin ? 300 : result.categoryId !== 'loss' ? 650 : 0
       reelsRef.current.forEach((reel, index) => {
         reel.stopAt = now + hold + MIN_SPIN + index * REEL_STAGGER
       })
@@ -738,7 +770,7 @@ export function HeatGame({
 
   const sequence = session.sequence
   const canStartOrPlay =
-    !busy && !spinning && session.balance >= config.limits.minBalanceToPlay
+    !busy && !spinning && (session.jackpot.freeSpinsRemaining > 0 || session.balance >= config.limits.minBalanceToPlay)
 
   const symbolLabel = (symbol: string) => {
     if (symbol === 'CROWN') return t('game.symbol.crown')
@@ -770,6 +802,12 @@ export function HeatGame({
           </p>
         </div>
       </div>
+      {(session.jackpot.freeSpinsRemaining > 0 || jackpotCounter > 0) && (
+        <div className="flex items-center justify-between rounded-[12px] border border-amber-300/35 bg-amber-300/[0.08] px-4 py-2.5 text-[12px] text-amber-100 shadow-[0_0_28px_rgba(245,166,35,0.12)]">
+          <span className="font-semibold tracking-wide">JACKPOT · FREE SPINS {session.jackpot.freeSpinsRemaining > 0 ? `· ${session.jackpot.freeSpinsRemaining} LEFT` : ''}</span>
+          <span className="font-bold tabular-nums">{formatUsdc(jackpotCounter)} USDC</span>
+        </div>
+      )}
 
       <div>
         <div
@@ -834,7 +872,7 @@ export function HeatGame({
             </div>
           </div>
 
-          {/* Grille 5 × 3 */}
+          {/* Grille 5 × 4 */}
           <div className="relative mt-5 grid grid-cols-5 gap-1.5 rounded-[14px] border border-amber-500/20 bg-black/50 p-1.5 sm:gap-2.5 sm:p-2.5">
             {grid.map((column, reel) => (
               <div
@@ -846,7 +884,7 @@ export function HeatGame({
               >
                 {/* Cases finales */}
                 <div
-                  className={`grid grid-rows-3 gap-2 transition-opacity duration-200 sm:gap-3 ${
+                  className={`grid grid-rows-4 gap-1.5 transition-opacity duration-200 sm:gap-3 ${
                     phases[reel] === 'running' ? 'opacity-0' : 'opacity-100'
                   }`}
                 >
@@ -932,7 +970,7 @@ export function HeatGame({
               onClick={() => {
                 unlockAudio()
                 playClick()
-                if (sequence.active) void spin()
+                if (sequence.active || session.jackpot.freeSpinsRemaining > 0) void spin()
                 else void startSequence()
               }}
               disabled={!canStartOrPlay}
@@ -940,7 +978,7 @@ export function HeatGame({
             >
               {spinning
                 ? t('game.spinning')
-                : sequence.active
+                : sequence.active || session.jackpot.freeSpinsRemaining > 0
                   ? t('game.spin')
                   : t('game.startSequence')}
             </button>
@@ -950,7 +988,7 @@ export function HeatGame({
           <div className="relative mt-4 min-h-[52px]">
             {error && <p className="text-center text-[14px] font-medium text-negative">{error}</p>}
             {!error && message && (
-              <p className="text-center text-[14px] font-medium text-secondary">{message}</p>
+              <p className={`text-center text-[14px] font-semibold ${outcome?.categoryId === 'jackpot' ? 'text-amber-200 drop-shadow-[0_0_12px_rgba(245,166,35,0.5)]' : outcome?.categoryId?.startsWith('crypto_win') ? 'text-cyan-200' : ['mini','minor','major','grand'].includes(outcome?.categoryId ?? '') ? 'text-fuchsia-200' : 'text-secondary'}`}>{message}</p>
             )}
             {revealed && outcome && outcome.result.wins.length > 0 && (
               <div className="mt-2 flex flex-wrap justify-center gap-1.5">
@@ -983,25 +1021,16 @@ export function HeatGame({
 
 function describeSpin(
   outcome: SpinOutcome,
-  tierId: ComboTierId | undefined,
   config: GameConfig | null,
   t: (key: string, params?: TranslationParams) => string,
+  categoryLabel?: string,
 ): string {
-  const parts: string[] = []
+  const parts: string[] = categoryLabel ? [t('game.category.result', { category: categoryLabel })] : []
 
-  if (tierId && config) {
-    const tier = config.combo.tiers.find((item) => item.id === tierId)
-    if (tier) {
-      parts.push(
-        t('game.combo.stakeLine', {
-          tier: tier.label,
-          stake: outcome.creditUsed
-            ? t('game.combo.creditUsed')
-            : `−${formatUsdc(outcome.stake)}`,
-        }),
-      )
-      if (outcome.profit > 0) parts.push(t('game.profit', { amount: formatUsdc(outcome.profit) }))
-    }
+  if (outcome.categoryId === 'super_combo' && config) {
+    const tier = config.combo.tiers.find((item) => item.id === config.combo.triggerTier)
+    if (tier) parts.push(t('game.combo.stakeLine', { tier: tier.label, stake: `−${formatUsdc(outcome.stake)}` }))
+    if (outcome.profit > 0) parts.push(t('game.profit', { amount: formatUsdc(outcome.profit) }))
   }
 
   if (outcome.result.payout > 0) {
