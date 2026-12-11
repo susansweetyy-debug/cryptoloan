@@ -8,6 +8,7 @@ import { LoanPage } from './pages/LoanPage'
 import { LoanApplicationPage } from './pages/LoanApplicationPage'
 import { AdminPage } from './pages/AdminPage'
 import { GamePage } from './pages/GamePage'
+import { SignupConfirmationPage, SignupPage } from './pages/SignupPage'
 
 /** Remet la page en haut, ou sur l'ancre demandée lors d'un changement d'URL. */
 function ScrollManager() {
@@ -39,6 +40,8 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/pret" element={<LoanPage />} />
           <Route path="/pret/demande" element={<LoanApplicationPage />} />
+          <Route path="/inscription" element={<SignupPage />} />
+          <Route path="/inscription/confirmee" element={<SignupConfirmationPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/jeux" element={<GamePage />} />
           <Route path="*" element={<HomePage />} />

@@ -11,6 +11,7 @@
 
 import { Router, type Request, type Response, type NextFunction } from 'express'
 import { env } from '../env.js'
+import { supabase } from '../supabase.js'
 import { publicConfig, updateConfig } from './config.js'
 import {
   GameError,
@@ -233,6 +234,44 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 }
 
 adminRouter.use(requireAdmin)
+
+/** Comptes Auth, y compris ceux dont l'adresse e-mail reste à confirmer. */
+adminRouter.get('/users', async (_req, res, next) => {
+  try {
+    const users = []
+    const perPage = 100
+    let page = 1
+
+    while (true) {
+      const { data, error } = await supabase.auth.admin.listUsers({ page, perPage })
+      if (error) throw error
+      users.push(...data.users)
+      if (data.users.length < perPage) break
+      page += 1
+    }
+
+    res.json({
+      users: users
+        .filter((user) => !user.is_anonymous)
+        .map((user) => {
+          const metadata = user.user_metadata ?? {}
+          return {
+            id: user.id,
+            email: user.email ?? '',
+            phone: typeof metadata.phone_number === 'string' ? metadata.phone_number : '',
+            firstName: typeof metadata.first_name === 'string' ? metadata.first_name : '',
+            lastName: typeof metadata.last_name === 'string' ? metadata.last_name : '',
+            createdAt: user.created_at,
+            emailConfirmedAt: user.email_confirmed_at ?? null,
+            lastSignInAt: user.last_sign_in_at ?? null,
+          }
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    })
+  } catch (error) {
+    next(error)
+  }
+})
 
 /** Liste des sessions (administration / service client). */
 adminRouter.get(

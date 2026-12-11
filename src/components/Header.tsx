@@ -82,6 +82,9 @@ export function Header() {
 
           {/* right: loan CTA and mobile menu */}
           <div className="flex items-center gap-2">
+            <Link to="/inscription" className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex">
+              Créer un compte
+            </Link>
             <Link to="/pret" className="hidden h-8 items-center justify-center rounded-[24px] bg-brand px-4 text-[14px] font-semibold text-primary transition-opacity hover:opacity-90 sm:flex">
               Simuler mon prêt
             </Link>
@@ -188,6 +191,9 @@ export function Header() {
             ))}
             <Link to="/pret" onClick={() => setMobileOpen(false)} className="mt-5 flex h-10 items-center justify-center rounded-[24px] bg-brand text-[14px] font-semibold text-primary">
               Simuler mon prêt
+            </Link>
+            <Link to="/inscription" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
+              Créer un compte
             </Link>
           </div>
         </div>

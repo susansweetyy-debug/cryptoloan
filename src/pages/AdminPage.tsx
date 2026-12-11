@@ -7,6 +7,7 @@ import {
   type AdminLoanApplication,
 } from '../lib/loan-api'
 import { apiFetch } from '../lib/api'
+import { fetchAdminUsers, type AdminUser } from '../lib/admin-users-api'
 import { formatPercent, formatUsdc, formatUnits } from '../lib/format'
 
 /**
@@ -43,6 +44,7 @@ const STATUS_LABEL: Record<string, string> = {
 export function AdminPage() {
   const [adminKey, setAdminKey] = useState('')
   const [applications, setApplications] = useState<AdminLoanApplication[]>([])
+  const [users, setUsers] = useState<AdminUser[]>([])
   const [sessions, setSessions] = useState<AdminSession[]>([])
   const [note, setNote] = useState('')
   const [documentLabel, setDocumentLabel] = useState('')
@@ -51,14 +53,16 @@ export function AdminPage() {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
-    const [loans, gameSessions] = await Promise.all([
+    const [loans, gameSessions, registeredUsers] = await Promise.all([
       fetchAdminLoans(adminKey),
       apiFetch<{ sessions: AdminSession[] }>('/api/admin/game/sessions', {
         headers: { 'x-admin-key': adminKey },
       }),
+      fetchAdminUsers(adminKey),
     ])
     setApplications(loans.applications)
     setSessions(gameSessions.sessions)
+    setUsers(registeredUsers.users)
   }, [adminKey])
 
   useEffect(() => {
@@ -165,6 +169,38 @@ export function AdminPage() {
 
         {adminKey && (
           <>
+            {/* Comptes créés dans Supabase Auth, en attente d'e-mail compris. */}
+            <section className="mt-10">
+              <h2 className="text-[18px] font-semibold text-primary">
+                Comptes inscrits ({users.length})
+              </h2>
+              <p className="mt-1 text-[12px] text-muted">
+                Les inscriptions apparaissent ici dès leur création, même avant la confirmation de l’e-mail.
+              </p>
+              <div className="mt-4 space-y-3">
+                {users.length === 0 && (
+                  <p className="text-[13px] text-muted">Aucun compte inscrit pour le moment.</p>
+                )}
+                {users.map((user) => (
+                  <article key={user.id} className="rounded-[12px] border border-white/8 bg-ink-850 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[14px] font-semibold text-primary">{user.email || 'E-mail indisponible'}</p>
+                        <p className="mt-1 text-[12px] text-secondary">Téléphone : {user.phone || '—'}</p>
+                      </div>
+                      <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${user.emailConfirmedAt ? 'bg-positive/15 text-positive' : 'bg-amber-300/10 text-amber-200'}`}>
+                        {user.emailConfirmedAt ? 'E-mail confirmé' : 'E-mail à confirmer'}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-[11px] text-muted">
+                      Inscription : {new Date(user.createdAt).toLocaleString('fr-FR')}
+                      {' · '}Dernière connexion : {user.lastSignInAt ? new Date(user.lastSignInAt).toLocaleString('fr-FR') : 'jamais'}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </section>
+
             {/* Demandes de prêt */}
             <section className="mt-10">
               <h2 className="text-[18px] font-semibold text-primary">

@@ -7,6 +7,7 @@ const groups = [
       { label: 'Simuler un prêt', href: '/pret' },
       { label: 'Déposer une demande', href: '/pret/demande' },
       { label: 'Taux et garantie', href: '/pret#taux' },
+      { label: 'Créer un compte', href: '/inscription' },
     ],
   },
   {
