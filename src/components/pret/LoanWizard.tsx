@@ -2,25 +2,15 @@ import { useMemo, useState } from 'react'
 import { COLLATERALS, LOAN_LIMITS } from '../../data/loan'
 import { computeQuote } from '../../lib/loan'
 import { formatPercent, formatUsdc, formatUnits } from '../../lib/format'
-import { submitLoanApplication } from '../../lib/loan-api'
+import { submitLoanApplication, type LoanApplicant } from '../../lib/loan-api'
 import { useT } from '../../i18n'
 
-/**
- * Formulaire de demande de prêt, en étapes.
- *
- * Le client remplit, clique sur « Suivant » jusqu'au récapitulatif, puis
- * confirme : la demande part alors à l'administration, qui décide.
- * Aucune décision n'est prise côté client : le serveur recalcule tout et
- * renvoie les montants affichés.
- */
-
 const STEP_KEYS = [
-  'loan.wizard.step.amount',
-  'loan.wizard.step.duration',
-  'loan.wizard.step.collateral',
-  'loan.wizard.step.purpose',
-  'loan.wizard.step.summary',
+  'loan.wizard.applicationStep.personal',
+  'loan.wizard.applicationStep.employment',
+  'loan.wizard.applicationStep.loanKyc',
 ] as const
+const MAX_KYC_BYTES = 5 * 1024 * 1024
 
 export function LoanWizard({
   onSubmitted,
@@ -30,6 +20,7 @@ export function LoanWizard({
   onAgeConfirmed?: () => void
 }) {
   const [step, setStep] = useState(0)
+  const [completedSteps, setCompletedSteps] = useState<number[]>([])
   const [amount, setAmount] = useState(20_000)
   const [months, setMonths] = useState(12)
   const [symbol, setSymbol] = useState('BTC')
@@ -37,19 +28,87 @@ export function LoanWizard({
   const [ageConfirmed, setAgeConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [identityDocument, setIdentityDocument] = useState<File | null>(null)
+  const [proofOfAddress, setProofOfAddress] = useState<File | null>(null)
+  const [applicant, setApplicant] = useState<LoanApplicant>({
+    fullName: '', dateOfBirth: '', nationality: '', residenceCountry: '',
+    addressLine1: '', addressLine2: '', city: '', postalCode: '',
+    employmentStatus: 'employed', profession: '', employer: '',
+    monthlyIncome: 0, incomeCurrency: 'USD',
+  })
 
   const t = useT()
-
   const quote = useMemo(
     () => computeQuote({ amount, months, collateralSymbol: symbol }),
     [amount, months, symbol],
   )
+  const asset = COLLATERALS.find((item) => item.symbol === symbol)!
+  const updateApplicant = <K extends keyof LoanApplicant>(key: K, value: LoanApplicant[K]) =>
+    setApplicant((current) => ({ ...current, [key]: value }))
 
-  const asset = COLLATERALS.find((c) => c.symbol === symbol)!
-  /** La garantie exigée vaut le montant du prêt divisé par le LTV de l'actif. */
-  const guaranteePercent = quote.ltvMax > 0 ? (quote.collateralValue / quote.amount) * 100 : 0
+  const validateFile = (file: File | null, label: string) => {
+    if (!file) return t('loan.wizard.validation.fileRequired', { label })
+    if (file.size > MAX_KYC_BYTES) return t('loan.wizard.validation.fileTooLarge', { label })
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      return t('loan.wizard.validation.fileType', { label })
+    }
+    return ''
+  }
+
+  const validateCurrentStep = () => {
+    if (step === 0) {
+      const age = (Date.now() - new Date(applicant.dateOfBirth).getTime()) / (365.25 * 24 * 60 * 60 * 1000)
+      if (!applicant.fullName.trim() || !applicant.dateOfBirth || !applicant.nationality.trim() ||
+        !applicant.residenceCountry.trim() || !applicant.addressLine1.trim() || !applicant.city.trim() ||
+        !applicant.postalCode.trim()) return t('loan.wizard.validation.personalRequired')
+      if (!Number.isFinite(age) || age < 18) return t('loan.wizard.validation.age')
+    }
+    if (step === 1) {
+      if (!applicant.profession.trim() || !applicant.incomeCurrency.trim() || applicant.monthlyIncome < 0 ||
+        !Number.isFinite(applicant.monthlyIncome)) return t('loan.wizard.validation.employmentRequired')
+      if (['employed', 'self_employed'].includes(applicant.employmentStatus) && !applicant.employer.trim()) {
+        return t('loan.wizard.validation.employerRequired')
+      }
+    }
+    if (step === 2) {
+      const identityError = validateFile(identityDocument, t('loan.wizard.kyc.identity'))
+      const addressError = validateFile(proofOfAddress, t('loan.wizard.kyc.addressProof'))
+      if (identityError) return identityError
+      if (addressError) return addressError
+      if (!ageConfirmed) return t('loan.wizard.validation.termsRequired')
+    }
+    return ''
+  }
+
+  const goNext = () => {
+    const validationError = validateCurrentStep()
+    if (validationError) {
+      setError(validationError)
+      return
+    }
+    setError(null)
+    setCompletedSteps((current) => current.includes(step) ? current : [...current, step])
+    setStep((current) => Math.min(STEP_KEYS.length - 1, current + 1))
+  }
+
+  const chooseFile = (file: File | undefined, setFile: (value: File | null) => void, label: string) => {
+    if (!file) return
+    const validationError = validateFile(file, label)
+    if (validationError) {
+      setError(validationError)
+      setFile(null)
+      return
+    }
+    setError(null)
+    setFile(file)
+  }
 
   const submit = async () => {
+    const validationError = validateCurrentStep()
+    if (validationError || !identityDocument || !proofOfAddress) {
+      setError(validationError || t('loan.wizard.error.submitFailed'))
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -58,11 +117,13 @@ export function LoanWizard({
         months: quote.months,
         collateralSymbol: quote.asset.symbol,
         purpose,
+        applicant,
+        identityDocument,
+        proofOfAddress,
       })
+      setCompletedSteps([0, 1, 2])
       onSubmitted()
       onAgeConfirmed?.()
-      setStep(0)
-      setPurpose('')
     } catch (e) {
       setError(e instanceof Error ? e.message : t('loan.wizard.error.submitFailed'))
     } finally {
@@ -70,276 +131,130 @@ export function LoanWizard({
     }
   }
 
-  const buttonClass =
-    'h-10 rounded-[10px] bg-brand px-5 text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50'
+  const textClass = 'mt-1.5 h-10 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[13px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none'
+  const labelClass = 'block text-[12px] font-medium text-secondary'
+  const buttonClass = 'h-10 rounded-[10px] bg-brand px-5 text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50'
 
   return (
-    <div className="rounded-[16px] border border-white/8 bg-ink-850 p-6">
-      <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-primary">
+    <section className="rounded-[16px] border border-white/8 bg-ink-850 p-5 sm:p-6" aria-labelledby="loan-wizard-title">
+      <h2 id="loan-wizard-title" className="text-[20px] font-semibold tracking-[-0.02em] text-primary">
         {t('loan.wizard.title')}
       </h2>
-      <p className="mt-1.5 text-[13px] leading-5 text-secondary">
-        {t('loan.wizard.intro')}
-      </p>
+      <p className="mt-1.5 text-[13px] leading-5 text-secondary">{t('loan.wizard.intro')}</p>
 
-      {/* Progression */}
-      <ol className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        {STEP_KEYS.map((labelKey, index) => (
-          <li key={labelKey} className="flex items-center gap-2">
-            <span
-              className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold ${
-                index === step
-                  ? 'bg-brand text-primary'
-                  : index < step
-                    ? 'bg-brand/25 text-brand-light'
-                    : 'bg-white/6 text-muted'
-              }`}
-            >
-              {index + 1}
-            </span>
-            <span
-              className={`text-[12px] ${index === step ? 'font-semibold text-primary' : 'text-muted'}`}
-            >
-              {t(labelKey)}
-            </span>
-            {index < STEP_KEYS.length - 1 && (
-              <span className="mx-1 h-px w-5 bg-white/10" aria-hidden="true" />
-            )}
-          </li>
-        ))}
-      </ol>
+      <div className="mt-5">
+        <div className="mb-2 flex justify-between text-[11px] text-muted">
+          <span>{t('loan.wizard.progress')}</span>
+          <span>{t('loan.wizard.progressCount', { current: Math.max(completedSteps.length, step) + (completedSteps.includes(step) ? 0 : 1), total: 3 })}</span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-white/8" role="progressbar" aria-valuemin={0} aria-valuemax={3} aria-valuenow={completedSteps.length}>
+          <div className="h-full rounded-full bg-positive transition-all" style={{ width: `${(completedSteps.length / 3) * 100}%` }} />
+        </div>
+        <ol className="mt-4 grid grid-cols-3 gap-2">
+          {STEP_KEYS.map((key, index) => {
+            const complete = completedSteps.includes(index)
+            const active = step === index
+            return (
+              <li key={key}>
+                <button type="button" onClick={() => index <= step && setStep(index)} className="flex w-full items-center gap-2 text-left" aria-current={active ? 'step' : undefined}>
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${complete ? 'bg-positive text-ink-950' : active ? 'bg-brand text-primary' : 'bg-white/8 text-muted'}`}>
+                    {complete ? '✓' : index + 1}
+                  </span>
+                  <span className={`text-[11px] leading-4 ${complete ? 'font-semibold text-positive' : active ? 'font-semibold text-primary' : 'text-muted'}`}>{t(key)}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      </div>
 
-      <div className="mt-6 border-t border-white/8 pt-6">
+      <div className="mt-5 border-t border-white/8 pt-5">
         {step === 0 && (
-          <div>
-            <div className="flex items-baseline justify-between">
-              <label className="text-[13px] font-medium text-secondary" htmlFor="loan-amount">
-                {t('loan.wizard.amount.label')}
-              </label>
-              <span className="text-[20px] font-semibold tracking-[-0.02em] text-primary">
-                {formatUsdc(amount)}
-              </span>
-            </div>
-            <input
-              id="loan-amount"
-              type="range"
-              min={LOAN_LIMITS.minAmountUsdc}
-              max={LOAN_LIMITS.maxAmountUsdc}
-              step={1000}
-              value={amount}
-              onChange={(e) => setAmount(Number(e.target.value))}
-              className="mt-4 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/10 accent-brand"
-            />
-            <div className="mt-2 flex justify-between text-[11px] text-muted">
-              <span>{formatUsdc(LOAN_LIMITS.minAmountUsdc)}</span>
-              <span>{formatUsdc(LOAN_LIMITS.maxAmountUsdc)}</span>
-            </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className={`${labelClass} sm:col-span-2`}>{t('loan.wizard.field.fullName')}<input autoComplete="name" className={textClass} value={applicant.fullName} onChange={(e) => updateApplicant('fullName', e.target.value)} /></label>
+            <label className={labelClass}>{t('loan.wizard.field.dateOfBirth')}<input type="date" autoComplete="bday" className={textClass} value={applicant.dateOfBirth} onChange={(e) => updateApplicant('dateOfBirth', e.target.value)} /></label>
+            <label className={labelClass}>{t('loan.wizard.field.nationality')}<input autoComplete="country-name" className={textClass} value={applicant.nationality} onChange={(e) => updateApplicant('nationality', e.target.value)} /></label>
+            <label className={labelClass}>{t('loan.wizard.field.residenceCountry')}<input className={textClass} value={applicant.residenceCountry} onChange={(e) => updateApplicant('residenceCountry', e.target.value)} /></label>
+            <label className={`${labelClass} sm:col-span-2`}>{t('loan.wizard.field.address')}<input autoComplete="address-line1" className={textClass} value={applicant.addressLine1} onChange={(e) => updateApplicant('addressLine1', e.target.value)} /></label>
+            <label className={`${labelClass} sm:col-span-2`}>{t('loan.wizard.field.addressOptional')}<input autoComplete="address-line2" className={textClass} value={applicant.addressLine2} onChange={(e) => updateApplicant('addressLine2', e.target.value)} /></label>
+            <label className={labelClass}>{t('loan.wizard.field.city')}<input autoComplete="address-level2" className={textClass} value={applicant.city} onChange={(e) => updateApplicant('city', e.target.value)} /></label>
+            <label className={labelClass}>{t('loan.wizard.field.postalCode')}<input autoComplete="postal-code" className={textClass} value={applicant.postalCode} onChange={(e) => updateApplicant('postalCode', e.target.value)} /></label>
           </div>
         )}
 
         {step === 1 && (
-          <div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-[13px] font-medium text-secondary">
-                {t('loan.field.duration')}
-              </span>
-              <span className="text-[20px] font-semibold tracking-[-0.02em] text-primary">
-                {t('loan.wizard.duration.value', { months })}
-              </span>
-            </div>
-            <div className="mt-3 grid grid-cols-4 gap-2">
-              {LOAN_LIMITS.durationPresets.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setMonths(preset)}
-                  className={`h-9 rounded-[8px] text-[14px] font-semibold transition-colors ${
-                    months === preset
-                      ? 'bg-brand text-primary'
-                      : 'bg-white/6 text-secondary hover:text-primary'
-                  }`}
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-            <input
-              type="range"
-              aria-label={t('loan.wizard.duration.aria')}
-              min={LOAN_LIMITS.minMonths}
-              max={LOAN_LIMITS.maxMonths}
-              step={1}
-              value={months}
-              onChange={(e) => setMonths(Number(e.target.value))}
-              className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/10 accent-brand"
-            />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className={labelClass}>{t('loan.wizard.field.employmentStatus')}
+              <select className={textClass} value={applicant.employmentStatus} onChange={(e) => updateApplicant('employmentStatus', e.target.value as LoanApplicant['employmentStatus'])}>
+                {(['employed', 'self_employed', 'unemployed', 'student', 'retired'] as const).map((value) => <option key={value} value={value}>{t(`loan.wizard.employment.${value}`)}</option>)}
+              </select>
+            </label>
+            <label className={labelClass}>{t('loan.wizard.field.profession')}<input autoComplete="organization-title" className={textClass} value={applicant.profession} onChange={(e) => updateApplicant('profession', e.target.value)} /></label>
+            {['employed', 'self_employed'].includes(applicant.employmentStatus) && <label className={`${labelClass} sm:col-span-2`}>{t('loan.wizard.field.employer')}<input autoComplete="organization" className={textClass} value={applicant.employer} onChange={(e) => updateApplicant('employer', e.target.value)} /></label>}
+            <label className={labelClass}>{t('loan.wizard.field.monthlyIncome')}<input type="number" min="0" step="0.01" inputMode="decimal" className={textClass} value={applicant.monthlyIncome || ''} onChange={(e) => updateApplicant('monthlyIncome', e.target.value === '' ? 0 : Number(e.target.value))} /></label>
+            <label className={labelClass}>{t('loan.wizard.field.incomeCurrency')}
+              <select className={textClass} value={applicant.incomeCurrency} onChange={(e) => updateApplicant('incomeCurrency', e.target.value)}>
+                {['USD', 'EUR', 'GBP', 'XOF', 'XAF', 'AED', 'Other'].map((value) => <option key={value}>{value}</option>)}
+              </select>
+            </label>
+            <p className="text-[11px] leading-4 text-muted sm:col-span-2">{t('loan.wizard.incomePrivacy')}</p>
           </div>
         )}
 
         {step === 2 && (
-          <div>
-            <span className="text-[13px] font-medium text-secondary">
-              {t('loan.field.collateral')}
-            </span>
-            <p className="mt-1 text-[12px] leading-4 text-muted">
-              {t('loan.wizard.collateral.hint')}
-            </p>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {COLLATERALS.map((c) => (
-                <button
-                  key={c.symbol}
-                  type="button"
-                  onClick={() => setSymbol(c.symbol)}
-                  className={`flex flex-col items-center gap-1 rounded-[8px] border px-3 py-3 text-[14px] font-semibold transition-colors ${
-                    symbol === c.symbol
-                      ? 'border-brand bg-brand/15 text-primary'
-                      : 'border-white/8 bg-white/[0.02] text-secondary hover:text-primary'
-                  }`}
-                >
-                  <span className="h-5 w-5 rounded-full" style={{ background: c.color }} />
-                  {c.symbol}
-                </button>
-              ))}
+          <div className="space-y-5">
+            <div>
+              <div className="flex items-baseline justify-between gap-3">
+                <label className="text-[13px] font-medium text-secondary" htmlFor="loan-amount">{t('loan.wizard.amount.label')}</label>
+                <span className="text-[18px] font-semibold text-primary">{formatUsdc(amount)}</span>
+              </div>
+              <input id="loan-amount" type="range" min={LOAN_LIMITS.minAmountUsdc} max={LOAN_LIMITS.maxAmountUsdc} step={1000} value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/10 accent-brand" />
+              <div className="mt-1 flex justify-between text-[10px] text-muted"><span>{formatUsdc(LOAN_LIMITS.minAmountUsdc)}</span><span>{formatUsdc(LOAN_LIMITS.maxAmountUsdc)}</span></div>
+            </div>
+            <div>
+              <div className="flex items-baseline justify-between"><span className="text-[12px] font-medium text-secondary">{t('loan.field.duration')}</span><span className="text-[18px] font-semibold text-primary">{t('loan.wizard.duration.value', { months })}</span></div>
+              <div className="mt-2 grid grid-cols-4 gap-2">{LOAN_LIMITS.durationPresets.map((preset) => <button key={preset} type="button" onClick={() => setMonths(preset)} className={`h-8 rounded-[8px] text-[13px] font-semibold ${months === preset ? 'bg-brand text-primary' : 'bg-white/6 text-secondary'}`}>{preset}</button>)}</div>
+              <input type="range" aria-label={t('loan.wizard.duration.aria')} min={LOAN_LIMITS.minMonths} max={LOAN_LIMITS.maxMonths} step={1} value={months} onChange={(e) => setMonths(Number(e.target.value))} className="mt-2 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/10 accent-brand" />
+            </div>
+            <div>
+              <span className="text-[12px] font-medium text-secondary">{t('loan.field.collateral')}</span>
+              <div className="mt-2 grid grid-cols-3 gap-2">{COLLATERALS.map((item) => <button key={item.symbol} type="button" onClick={() => setSymbol(item.symbol)} className={`flex items-center justify-center gap-2 rounded-[8px] border px-2 py-2 text-[13px] font-semibold ${symbol === item.symbol ? 'border-brand bg-brand/15 text-primary' : 'border-white/8 text-secondary'}`}><span className="h-3 w-3 rounded-full" style={{ background: item.color }} />{item.symbol}</button>)}</div>
+              <p className="mt-2 text-[11px] leading-4 text-muted">{t('loan.wizard.collateral.hint')}</p>
+              <p className="mt-1 text-[11px] text-secondary">{t('loan.wizard.field.collateralToDeposit')}: {formatUsdc(quote.collateralValue)} · {formatUnits(quote.collateralUnits)} {asset.symbol} ({formatPercent(quote.ltvMax, 0)} LTV)</p>
+            </div>
+            <label className={labelClass}>{t('loan.wizard.purpose.label')} <span className="text-muted">{t('loan.wizard.purpose.optional')}</span><textarea rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('loan.wizard.purpose.placeholder')} className="mt-1.5 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none" /></label>
+
+            <div className="border-t border-white/8 pt-4">
+              <h3 className="text-[14px] font-semibold text-primary">{t('loan.wizard.kyc.title')}</h3>
+              <p className="mt-1 text-[11px] leading-4 text-muted">{t('loan.wizard.kyc.hint')}</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {([
+                  { labelKey: 'loan.wizard.kyc.identity', file: identityDocument, setter: setIdentityDocument },
+                  { labelKey: 'loan.wizard.kyc.addressProof', file: proofOfAddress, setter: setProofOfAddress },
+                ] as const).map(({ labelKey, file, setter }) => (
+                  <label key={labelKey} className={`${labelClass} rounded-[10px] border border-white/8 p-3`}>
+                    {t(labelKey)}
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="mt-2 block w-full text-[11px] text-secondary file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2 file:py-1 file:text-[11px] file:text-primary" onChange={(e) => chooseFile(e.target.files?.[0], setter, t(labelKey))} />
+                    <span className={`mt-2 block truncate text-[11px] ${file ? 'text-positive' : 'text-muted'}`}>{file ? `✓ ${file.name}` : t('loan.wizard.kyc.required')}</span>
+                  </label>
+                ))}
+              </div>
             </div>
 
-            <dl className="mt-4 grid gap-2 border-t border-white/8 pt-4 text-[12px] sm:grid-cols-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.field.ltvMax')}</dt>
-                <dd className="font-semibold text-secondary">{formatPercent(quote.ltvMax, 0)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.field.liquidationThreshold')}</dt>
-                <dd className="font-semibold text-secondary">
-                  {formatPercent(quote.liquidationLtv, 0)}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.wizard.field.collateralToDeposit')}</dt>
-                <dd className="font-semibold text-secondary">
-                  {formatUsdc(quote.collateralValue)} ({formatUnits(quote.collateralUnits)}{' '}
-                  {asset.symbol})
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.wizard.field.equivalently')}</dt>
-                <dd className="font-semibold text-secondary">
-                  {t('loan.wizard.equivalently', { percent: formatPercent(guaranteePercent, 0) })}
-                </dd>
-              </div>
-            </dl>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div>
-            <label className="text-[13px] font-medium text-secondary" htmlFor="loan-purpose">
-              {t('loan.wizard.purpose.label')}{' '}
-              <span className="text-muted">{t('loan.wizard.purpose.optional')}</span>
-            </label>
-            <textarea
-              id="loan-purpose"
-              rows={4}
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-              placeholder={t('loan.wizard.purpose.placeholder')}
-              className="mt-2 w-full rounded-[10px] border border-white/10 bg-white/[0.03] px-3 py-2 text-[14px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none"
-            />
-            <p className="mt-2 text-[11px] text-muted">
-              {t('loan.wizard.purpose.hint')}
-            </p>
-          </div>
-        )}
-
-        {step === 4 && (
-          <div>
-            <h3 className="text-[15px] font-semibold text-primary">
-              {t('loan.wizard.summary.title')}
-            </h3>
-            <dl className="mt-3 space-y-2 text-[13px]">
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.field.amount')}</dt>
-                <dd className="font-semibold text-primary">{formatUsdc(quote.amount)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.field.duration')}</dt>
-                <dd className="font-semibold text-primary">
-                  {t('loan.wizard.duration.value', { months: quote.months })}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.field.apr')}</dt>
-                <dd className="font-semibold text-primary">{formatPercent(quote.apr)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.field.monthlyPayment')}</dt>
-                <dd className="font-semibold text-primary">{formatUsdc(quote.monthly)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.field.totalCost')}</dt>
-                <dd className="font-semibold text-primary">{formatUsdc(quote.totalDue)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.field.collateral')}</dt>
-                <dd className="font-semibold text-primary">
-                  {quote.asset.symbol} · {formatUsdc(quote.collateralValue)}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">{t('loan.field.collateralRequired')}</dt>
-                <dd className="font-semibold text-primary">
-                  {formatUnits(quote.collateralUnits)} {quote.asset.symbol}
-                </dd>
-              </div>
-            </dl>
-
-            <p className="mt-4 rounded-[10px] border border-white/8 bg-white/[0.02] p-3 text-[12px] leading-4 text-muted">
-              {t('loan.wizard.summary.aprNote')}
-            </p>
-
-            <label className="mt-4 flex items-start gap-2 text-[12px] leading-4 text-secondary">
-              <input
-                type="checkbox"
-                checked={ageConfirmed}
-                onChange={(e) => setAgeConfirmed(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-brand"
-              />
-              {t('loan.wizard.ageConfirmation')}
-            </label>
+            <label className="flex items-start gap-2 text-[11px] leading-4 text-secondary"><input type="checkbox" checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />{t('loan.wizard.ageConfirmation')}</label>
           </div>
         )}
       </div>
 
-      {error && <p className="mt-4 text-[13px] font-medium text-negative">{error}</p>}
-
-      <div className="mt-6 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => setStep((s) => Math.max(0, s - 1))}
-          disabled={step === 0 || busy}
-          className="h-10 rounded-[10px] border border-white/12 px-5 text-[13px] font-semibold text-secondary transition-colors hover:text-primary disabled:opacity-40"
-        >
-          {t('loan.wizard.action.back')}
-        </button>
-
+      {error && <p role="alert" className="mt-4 text-[12px] font-medium text-negative">{error}</p>}
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <button type="button" onClick={() => { setError(null); setStep((current) => Math.max(0, current - 1)) }} disabled={step === 0 || busy} className="h-10 rounded-[10px] border border-white/12 px-5 text-[12px] font-semibold text-secondary disabled:opacity-40">{t('loan.wizard.action.back')}</button>
         {step < STEP_KEYS.length - 1 ? (
-          <button
-            type="button"
-            onClick={() => setStep((s) => s + 1)}
-            className={buttonClass}
-          >
-            {t('loan.wizard.action.next')}
-          </button>
+          <button type="button" onClick={goNext} className={buttonClass}>{t('loan.wizard.action.next')}</button>
         ) : (
-          <button
-            type="button"
-            onClick={submit}
-            disabled={busy || !ageConfirmed}
-            className={buttonClass}
-          >
-            {busy ? t('loan.wizard.action.sending') : t('loan.wizard.action.confirm')}
-          </button>
+          <button type="button" onClick={submit} disabled={busy || !ageConfirmed || !identityDocument || !proofOfAddress} className={buttonClass}>{busy ? t('loan.wizard.action.sending') : t('loan.wizard.action.confirm')}</button>
         )}
       </div>
-    </div>
+    </section>
   )
 }

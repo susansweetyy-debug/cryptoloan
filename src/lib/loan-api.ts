@@ -9,14 +9,43 @@
 import { apiFetch } from './api'
 
 export type LoanStatus = 'submitted' | 'needs_documents' | 'approved' | 'rejected'
+export type LoanApplicationStep = 1 | 2 | 3
+export type LoanApplicant = {
+  fullName: string
+  dateOfBirth: string
+  nationality: string
+  residenceCountry: string
+  addressLine1: string
+  addressLine2: string
+  city: string
+  postalCode: string
+  employmentStatus: 'employed' | 'self_employed' | 'unemployed' | 'student' | 'retired'
+  profession: string
+  employer: string
+  monthlyIncome: number
+  incomeCurrency: string
+}
 
 export type LoanDocument = {
   id: string
   label: string
+  applicationStep: LoanApplicationStep
+  kind: 'identity' | 'proof_of_address' | 'additional'
   required: boolean
   status: 'pending' | 'uploaded'
   file: { name: string; size: number; mimeType: string; uploadedAt: number } | null
 }
+
+export const LOAN_WORKFLOW_KEYS = [
+  'loan.workflow.step.application',
+  'loan.workflow.step.review',
+  'loan.workflow.step.approval',
+  'loan.workflow.step.setup',
+  'loan.workflow.step.test',
+  'loan.workflow.step.wallet',
+  'loan.workflow.step.collateral',
+  'loan.workflow.step.disbursement',
+] as const
 
 export type LoanNotification = {
   id: string
@@ -37,6 +66,7 @@ export type LoanCollateral = {
 
 export type LoanApplication = {
   id: string
+  applicant: LoanApplicant
   amount: number
   months: number
   collateralSymbol: string
@@ -51,6 +81,8 @@ export type LoanApplication = {
   /** Quantité de garantie exigée, dans l'unité du collatéral. */
   collateralUnitsRequired: number
   status: LoanStatus
+  /** Étape opérationnelle courante; 9 signifie que le décaissement est terminé. */
+  workflowStep: number
   documents: LoanDocument[]
   notifications: LoanNotification[]
   /** Montant crédité sur la ligne « Prêt » : visible, mais gelé. */
@@ -58,6 +90,7 @@ export type LoanApplication = {
   collateral: LoanCollateral | null
   withdrawalEnabled: boolean
   withdrawalRequestId: string | null
+  withdrawalAddress: string | null
   createdAt: number
   updatedAt: number
   decidedAt?: number
@@ -88,11 +121,22 @@ export async function submitLoanApplication(input: {
   months: number
   collateralSymbol: string
   purpose?: string
+  applicant: LoanApplicant
+  identityDocument: File
+  proofOfAddress: File
 }): Promise<LoanPayload> {
+  const form = new FormData()
+  form.append('amount', String(input.amount))
+  form.append('months', String(input.months))
+  form.append('collateralSymbol', input.collateralSymbol)
+  form.append('purpose', input.purpose ?? '')
+  form.append('applicant', JSON.stringify(input.applicant))
+  form.append('identityDocument', input.identityDocument)
+  form.append('proofOfAddress', input.proofOfAddress)
   return apiFetch('/api/loan/applications', {
     method: 'POST',
     credentials: 'include',
-    body: input,
+    form,
   })
 }
 
@@ -172,11 +216,39 @@ export async function requestAdminLoanDocument(
   applicationId: string,
   sessionId: string,
   label: string,
+  applicationStep: LoanApplicationStep,
 ): Promise<{ application: LoanApplication }> {
   return apiFetch(`/api/admin/loan/applications/${applicationId}/documents`, {
     method: 'POST',
     headers: { 'x-admin-key': adminKey },
-    body: { sessionId, label },
+    body: { sessionId, label, applicationStep },
+  })
+}
+
+export async function completeAdminLoanStep(
+  adminKey: string,
+  applicationId: string,
+  sessionId: string,
+  completedStep: number,
+  note?: string,
+): Promise<{ application: LoanApplication }> {
+  return apiFetch(`/api/admin/loan/applications/${applicationId}/workflow`, {
+    method: 'POST',
+    headers: { 'x-admin-key': adminKey },
+    body: { sessionId, completedStep, note },
+  })
+}
+
+export async function completeAdminLoanDisbursement(
+  adminKey: string,
+  applicationId: string,
+  sessionId: string,
+  requestId: string,
+): Promise<{ application: LoanApplication }> {
+  return apiFetch(`/api/admin/loan/applications/${applicationId}/disbursement`, {
+    method: 'POST',
+    headers: { 'x-admin-key': adminKey },
+    body: { sessionId, requestId },
   })
 }
 

@@ -106,7 +106,7 @@ export function LoanSummary({
         </div>
       </dl>
 
-      {approved && !hasCollateral && onDepositCollateral && (
+      {approved && loan.workflowStep === 7 && !hasCollateral && onDepositCollateral && (
         <button
           onClick={() => onDepositCollateral(loan)}
           disabled={busy}
@@ -118,7 +118,7 @@ export function LoanSummary({
         </button>
       )}
 
-      {approved && hasCollateral && !withdrawn && onRequestWithdrawal && (
+      {approved && loan.workflowStep === 8 && hasCollateral && !withdrawn && onRequestWithdrawal && (
         <button
           onClick={() => onRequestWithdrawal(loan)}
           disabled={busy}
@@ -128,7 +128,7 @@ export function LoanSummary({
         </button>
       )}
 
-      {approved && hasCollateral && withdrawn && (
+      {approved && loan.workflowStep >= 8 && hasCollateral && withdrawn && (
         <p className="mt-4 text-[12px] leading-4 text-muted">
           {t('loan.summary.withdrawalPending', { amount: formatUsdc(loan.amount) })}
         </p>

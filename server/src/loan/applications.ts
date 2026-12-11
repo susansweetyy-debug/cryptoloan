@@ -20,6 +20,7 @@
 
 import { round2, LoanError, LOAN_LIMITS, getAsset, quoteLoan, type LoanQuote } from './grid.js'
 import type { GameSession, Holding, PaymentRequest } from '../game/sessions.js'
+import { supabase } from '../supabase.js'
 
 export type LoanStatus = 'submitted' | 'needs_documents' | 'approved' | 'rejected'
 
@@ -35,9 +36,28 @@ export type LoanDocumentFile = {
 export type LoanDocumentSlot = {
   id: string
   label: string
+  /** Étape du formulaire de candidature à laquelle la pièce est rattachée. */
+  applicationStep: 1 | 2 | 3
+  kind: 'identity' | 'proof_of_address' | 'additional'
   required: boolean
   status: 'pending' | 'uploaded'
   file?: LoanDocumentFile
+}
+
+export type LoanApplicant = {
+  fullName: string
+  dateOfBirth: string
+  nationality: string
+  residenceCountry: string
+  addressLine1: string
+  addressLine2: string
+  city: string
+  postalCode: string
+  employmentStatus: 'employed' | 'self_employed' | 'unemployed' | 'student' | 'retired'
+  profession: string
+  employer: string
+  monthlyIncome: number
+  incomeCurrency: string
 }
 
 export type LoanNotification = {
@@ -67,6 +87,7 @@ export type LoanApplication = {
    * y compris depuis un autre navigateur.
    */
   accountId: string | null
+  applicant: LoanApplicant
   /** Montant emprunté, en USDC. */
   amount: number
   /** Durée en mois. */
@@ -90,6 +111,8 @@ export type LoanApplication = {
   /** Quantité de garantie exigée, dans l'unité de l'actif. */
   collateralUnitsRequired: number
   status: LoanStatus
+  /** Étape courante du parcours opérationnel (9 = terminé). */
+  workflowStep: number
   documents: LoanDocumentSlot[]
   notifications: LoanNotification[]
   /** Montant crédité au compte et gelé (0 tant que le prêt n'est pas approuvé). */
@@ -100,6 +123,7 @@ export type LoanApplication = {
   withdrawalEnabled: boolean
   /** Demande de retrait en cours (montant réservé). */
   withdrawalRequestId: string | null
+  withdrawalAddress: string | null
   createdAt: number
   updatedAt: number
   decidedAt?: number
@@ -111,6 +135,54 @@ const applications = new Map<string, LoanApplication>()
 const bySession = new Map<string, string[]>()
 /** Index par compte : les demandes suivent le client d'un appareil à l'autre. */
 const byAccount = new Map<string, string[]>()
+
+/** Charge au démarrage les demandes conservées dans Supabase. */
+export async function loadPersistedApplications(): Promise<void> {
+  const { data, error } = await supabase
+    .from('loan_applications')
+    .select('payload')
+    .order('created_at', { ascending: false })
+  if (error) throw new Error(`Impossible de charger les demandes de prêt : ${error.message}`)
+
+  applications.clear()
+  bySession.clear()
+  byAccount.clear()
+  for (const row of data ?? []) {
+    const app = row.payload as LoanApplication
+    if (!app?.id || !app.sessionId) continue
+    app.documents ??= []
+    app.notifications ??= []
+    app.history ??= []
+    for (const document of app.documents) {
+      document.applicationStep ??= 3
+      document.kind ??= 'additional'
+    }
+    applications.set(app.id, app)
+    const sessionApps = bySession.get(app.sessionId) ?? []
+    sessionApps.push(app.id)
+    bySession.set(app.sessionId, sessionApps)
+    if (app.accountId) {
+      const accountApps = byAccount.get(app.accountId) ?? []
+      accountApps.push(app.id)
+      byAccount.set(app.accountId, accountApps)
+    }
+  }
+}
+
+/** Enregistre la demande complète (profil, statut, progression et pièces). */
+export async function persistApplication(app: LoanApplication): Promise<void> {
+  const { error } = await supabase.from('loan_applications').upsert({
+    id: app.id,
+    account_id: app.accountId,
+    session_id: app.sessionId,
+    status: app.status,
+    workflow_step: app.workflowStep,
+    created_at: new Date(app.createdAt).toISOString(),
+    updated_at: new Date(app.updatedAt).toISOString(),
+    payload: app,
+  })
+  if (error) throw new Error(`Impossible d’enregistrer la demande de prêt : ${error.message}`)
+}
 
 /* ── Formatage ─────────────────────────────────────────────────────── */
 
@@ -166,7 +238,13 @@ function track(app: LoanApplication, label: string): void {
  */
 export function createApplication(
   session: GameSession,
-  input: { amount: number; months: number; collateralSymbol: string; purpose?: string },
+  input: {
+    amount: number
+    months: number
+    collateralSymbol: string
+    purpose?: string
+    applicant: LoanApplicant
+  },
 ): LoanApplication {
   const asset = getAsset(input.collateralSymbol)
   if (!asset) {
@@ -194,11 +272,55 @@ export function createApplication(
   }
 
   const quote = quoteLoan({ amount, months, symbol: asset.symbol })
+  const applicant = input.applicant
+  const validEmploymentStatuses = ['employed', 'self_employed', 'unemployed', 'student', 'retired']
+  if (
+    !applicant ||
+    !applicant.fullName?.trim() ||
+    !applicant.dateOfBirth ||
+    !applicant.nationality?.trim() ||
+    !applicant.residenceCountry?.trim() ||
+    !applicant.addressLine1?.trim() ||
+    !applicant.city?.trim() ||
+    !applicant.postalCode?.trim() ||
+    !applicant.profession?.trim() ||
+    !validEmploymentStatuses.includes(applicant.employmentStatus) ||
+    !Number.isFinite(Number(applicant.monthlyIncome)) ||
+    Number(applicant.monthlyIncome) < 0 ||
+    !applicant.incomeCurrency?.trim()
+  ) {
+    throw new LoanError('APPLICANT_DETAILS_REQUIRED', 'Complétez les informations personnelles, de résidence et de revenus.', 400)
+  }
+  const dateOfBirth = new Date(`${applicant.dateOfBirth}T00:00:00.000Z`)
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(applicant.dateOfBirth) ||
+    Number.isNaN(dateOfBirth.getTime()) ||
+    dateOfBirth.toISOString().slice(0, 10) !== applicant.dateOfBirth
+  ) {
+    throw new LoanError('DATE_OF_BIRTH_INVALID', 'La date de naissance est invalide.', 400)
+  }
+  if (dateOfBirth > new Date(Date.now() - 18 * 365.25 * 24 * 60 * 60 * 1000)) {
+    throw new LoanError('AGE_REQUIREMENT', 'Vous devez avoir au moins 18 ans pour déposer une demande.', 400)
+  }
 
   const app: LoanApplication = {
     id: newId('loan'),
     sessionId: session.id,
     accountId: session.account?.id ?? null,
+    applicant: {
+      ...applicant,
+      fullName: applicant.fullName.trim().slice(0, 160),
+      nationality: applicant.nationality.trim().slice(0, 80),
+      residenceCountry: applicant.residenceCountry.trim().slice(0, 80),
+      addressLine1: applicant.addressLine1.trim().slice(0, 200),
+      addressLine2: applicant.addressLine2.trim().slice(0, 200),
+      city: applicant.city.trim().slice(0, 100),
+      postalCode: applicant.postalCode.trim().slice(0, 32),
+      profession: applicant.profession.trim().slice(0, 120),
+      employer: applicant.employer.trim().slice(0, 160),
+      monthlyIncome: Number(applicant.monthlyIncome),
+      incomeCurrency: applicant.incomeCurrency.trim().slice(0, 8).toUpperCase(),
+    },
     amount: quote.amount,
     months: quote.months,
     collateralSymbol: quote.symbol,
@@ -211,12 +333,17 @@ export function createApplication(
     collateralRequired: quote.collateralValue,
     collateralUnitsRequired: quote.collateralUnits,
     status: 'submitted',
-    documents: [],
+    workflowStep: 2,
+    documents: [
+      { id: newId('doc'), label: 'Government-issued identity document', applicationStep: 3, kind: 'identity', required: true, status: 'pending' },
+      { id: newId('doc'), label: 'Proof of residential address', applicationStep: 3, kind: 'proof_of_address', required: true, status: 'pending' },
+    ],
     notifications: [],
     frozenAmount: 0,
     collateral: null,
     withdrawalEnabled: false,
     withdrawalRequestId: null,
+    withdrawalAddress: null,
     createdAt: Date.now(),
     updatedAt: Date.now(),
     history: [{ at: Date.now(), label: 'Demande envoyée' }],
@@ -294,6 +421,7 @@ export function findApplicationForSession(
 export function loanView(app: LoanApplication) {
   return {
     id: app.id,
+    applicant: app.applicant,
     amount: app.amount,
     months: app.months,
     collateralSymbol: app.collateralSymbol,
@@ -306,9 +434,12 @@ export function loanView(app: LoanApplication) {
     collateralRequired: app.collateralRequired,
     collateralUnitsRequired: app.collateralUnitsRequired,
     status: app.status,
+    workflowStep: app.workflowStep,
     documents: app.documents.map((d) => ({
       id: d.id,
       label: d.label,
+      applicationStep: d.applicationStep,
+      kind: d.kind,
       required: d.required,
       status: d.status,
       file: d.file
@@ -325,6 +456,7 @@ export function loanView(app: LoanApplication) {
     collateral: app.collateral,
     withdrawalEnabled: app.withdrawalEnabled,
     withdrawalRequestId: app.withdrawalRequestId,
+    withdrawalAddress: app.withdrawalAddress,
     createdAt: app.createdAt,
     updatedAt: app.updatedAt,
     decidedAt: app.decidedAt,
@@ -355,9 +487,9 @@ export function activeLoanView(sessionId: string, accountId?: string | null) {
   return {
     ...view,
     /** Le retrait est ouvert quand la garantie est constituée. */
-    canWithdraw: active.status === 'approved' && Boolean(active.collateral) && !active.withdrawalRequestId,
+    canWithdraw: active.status === 'approved' && active.workflowStep === 8 && Boolean(active.collateral) && !active.withdrawalRequestId,
     canDepositCollateral:
-      active.status === 'approved' && !active.collateral && !active.withdrawalRequestId,
+      active.status === 'approved' && active.workflowStep === 7 && !active.collateral && !active.withdrawalRequestId,
   }
 }
 
@@ -368,12 +500,14 @@ export function activeLoanView(sessionId: string, accountId?: string | null) {
  * demande de pièces complémentaires.
  */
 export function decideApplication(
-  session: GameSession,
+  session: GameSession | string,
   applicationId: string,
   decision: 'approved' | 'rejected' | 'needs_documents',
   note?: string,
 ): LoanApplication {
-  const app = findApplicationForSession(session.id, applicationId)
+  const app = typeof session === 'string'
+    ? findApplication(applicationId)
+    : findApplicationForSession(session.id, applicationId)
   if (!app) {
     throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
   }
@@ -390,6 +524,10 @@ export function decideApplication(
     return app
   }
 
+  if (decision === 'approved' && app.documents.some((document) => document.required && document.status !== 'uploaded')) {
+    throw new LoanError('REQUIRED_DOCUMENTS_PENDING', 'Toutes les pièces requises doivent être déposées avant l’approbation.', 409)
+  }
+
   app.status = decision
   app.decidedAt = Date.now()
   app.decisionNote = cleanNote || undefined
@@ -400,6 +538,7 @@ export function decideApplication(
     // gelé, donc ni dépensable ni retirable tant que la garantie n'est pas
     // constituée.
     app.frozenAmount = app.amount
+    app.workflowStep = 4
     track(app, 'Prêt approuvé — montant gelé')
     notify(
       app,
@@ -425,12 +564,15 @@ export function decideApplication(
 
 /** L'administration demande une pièce supplémentaire au client. */
 export function requestDocument(
-  session: GameSession,
+  session: GameSession | string,
   applicationId: string,
   label: string,
   required = true,
+  applicationStep: 1 | 2 | 3 = 3,
 ): LoanApplication {
-  const app = findApplicationForSession(session.id, applicationId)
+  const app = typeof session === 'string'
+    ? findApplication(applicationId)
+    : findApplicationForSession(session.id, applicationId)
   if (!app) {
     throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
   }
@@ -442,6 +584,8 @@ export function requestDocument(
   const slot: LoanDocumentSlot = {
     id: newId('doc'),
     label: clean,
+    applicationStep,
+    kind: 'additional',
     required: Boolean(required),
     status: 'pending',
   }
@@ -518,6 +662,9 @@ export function depositCollateral(
   if (app.status !== 'approved') {
     throw new LoanError('APPLICATION_NOT_APPROVED', "Seul un prêt approuvé peut recevoir une garantie.", 409)
   }
+  if (app.workflowStep !== 7) {
+    throw new LoanError('COLLATERAL_STEP_PENDING', 'Terminez les étapes de configuration et de vérification avant de déposer la garantie.', 409)
+  }
   if (app.collateral) {
     throw new LoanError('COLLATERAL_ALREADY_DEPOSITED', 'La garantie est déjà déposée.', 409)
   }
@@ -574,6 +721,7 @@ export function depositCollateral(
     depositedAt: Date.now(),
   }
   app.collateral = collateral
+  app.workflowStep = 8
   app.withdrawalEnabled = true
   track(app, `Garantie déposée : ${requested} ${asset.symbol} (${value} USDC)`)
 
@@ -618,12 +766,16 @@ export function requestLoanWithdrawal(
       409,
     )
   }
+  if (app.workflowStep !== 8) {
+    throw new LoanError('DISBURSEMENT_STEP_PENDING', 'La vérification de la garantie doit être terminée avant le décaissement.', 409)
+  }
   if (app.withdrawalRequestId) {
     throw new LoanError('WITHDRAWAL_ALREADY_REQUESTED', 'Le retrait est déjà demandé.', 409)
   }
 
   const request = makeRequest(session, app.amount)
   app.withdrawalRequestId = request.id
+  app.withdrawalAddress = request.address
   app.frozenAmount = 0
   app.withdrawalEnabled = false
   track(app, `Retrait de ${app.amount} USDC demandé`)
@@ -643,6 +795,7 @@ export function restoreFrozenAmount(applicationId: string): LoanApplication | un
   const app = applications.get(applicationId)
   if (!app) return undefined
   app.withdrawalRequestId = null
+  app.withdrawalAddress = null
   app.frozenAmount = app.amount
   app.withdrawalEnabled = Boolean(app.collateral)
   track(app, 'Demande de retrait refusée — montant restitué')
@@ -652,6 +805,64 @@ export function restoreFrozenAmount(applicationId: string): LoanApplication | un
     'Retrait refusé',
     'Votre demande de retrait a été refusée : le montant du prêt est de nouveau gelé sur votre compte.',
   )
+  void persistApplication(app).catch((error: unknown) => {
+    console.error('Impossible de sauvegarder le refus de décaissement du prêt.', error)
+  })
+  return app
+}
+
+/** Avance les contrôles opérationnels, un jalon à la fois et côté admin. */
+export function completeWorkflowStep(
+  session: GameSession | string,
+  applicationId: string,
+  completedStep: number,
+  note?: string,
+): LoanApplication {
+  const app = typeof session === 'string'
+    ? findApplication(applicationId)
+    : findApplicationForSession(session.id, applicationId)
+  if (!app) throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
+  if (app.status !== 'approved') throw new LoanError('APPLICATION_NOT_APPROVED', 'Seul un prêt approuvé peut avancer dans le parcours opérationnel.', 409)
+  if (completedStep !== app.workflowStep || completedStep < 4 || completedStep > 6) {
+    throw new LoanError('WORKFLOW_STEP_INVALID', 'Cette étape n’est pas la prochaine étape à valider.', 409)
+  }
+  if (app.documents.some((document) => document.required && document.status !== 'uploaded')) {
+    throw new LoanError('REQUIRED_DOCUMENTS_PENDING', 'Des pièces requises restent à déposer.', 409)
+  }
+
+  const cleanNote = String(note ?? '').trim().slice(0, 600)
+  if (!cleanNote) throw new LoanError('WORKFLOW_EVIDENCE_REQUIRED', 'Ajoutez une référence ou une note de vérification pour valider cette étape.', 400)
+  app.workflowStep = completedStep + 1
+  const labels = {
+    4: 'Configuration du décaissement terminée',
+    5: 'Transaction de test validée',
+    6: 'Vérification blockchain et wallet terminée',
+  } as const
+  const action = labels[completedStep as keyof typeof labels]
+  track(app, cleanNote ? `${action} — ${cleanNote}` : action)
+  notify(app, 'decision', 'Étape du prêt validée', action)
+  return app
+}
+
+/** Confirme le dernier jalon après l’approbation administrative du retrait. */
+export function completeLoanDisbursement(
+  applicationId: string,
+  requestId: string,
+): LoanApplication {
+  const app = findApplication(applicationId)
+  if (!app) throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
+  if (
+    (app.workflowStep !== 8 && app.workflowStep !== 9) ||
+    app.withdrawalRequestId !== requestId ||
+    !app.withdrawalAddress
+  ) {
+    throw new LoanError('DISBURSEMENT_NOT_CONFIRMED', 'Une demande de retrait valide doit exister avant de clôturer le parcours.', 409)
+  }
+  if (app.workflowStep !== 9) {
+    app.workflowStep = 9
+    track(app, 'Versement final confirmé')
+    notify(app, 'withdrawal', 'Versement effectué', 'Le parcours de votre demande de prêt est terminé.')
+  }
   return app
 }
 

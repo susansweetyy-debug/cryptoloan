@@ -1,5 +1,23 @@
 /** account — fr */
 export const account: Record<string, string> = {
+  'account.admin.applicant.title': 'Informations du demandeur',
+  'account.admin.applicant.name': 'Nom complet',
+  'account.admin.applicant.birth': 'Date de naissance',
+  'account.admin.applicant.nationality': 'Nationalité',
+  'account.admin.applicant.residence': 'Pays de résidence',
+  'account.admin.applicant.address': 'Adresse de résidence',
+  'account.admin.applicant.profession': 'Profession / situation',
+  'account.admin.applicant.employer': 'Employeur / entreprise',
+  'account.admin.applicant.income': 'Revenu mensuel',
+  'account.admin.document.applicationStep': 'Rattacher le document à l’étape',
+  'account.admin.workflow.evidence': 'Référence / notes de vérification',
+  'account.admin.workflow.evidencePlaceholder': 'Détails de configuration, référence de transaction test ou notes de vérification du wallet',
+  'account.admin.workflow.complete': 'Valider l’étape {step}',
+  'account.admin.workflow.confirmDisbursement': 'Confirmer le versement final',
+  'account.admin.workflow.disbursementAddress': 'Adresse de versement du prêt',
+  'account.admin.notice.workflowStepCompleted': 'Étape du parcours validée.',
+  'account.admin.notice.disbursementCompleted': 'Versement final enregistré.',
+  'account.admin.error.disbursementMissing': 'Aucune demande de versement n’est rattachée à ce dossier.',
   /* Champs du compte */
   'account.field.email': 'Adresse email',
   'account.field.phone': 'Numéro de téléphone',

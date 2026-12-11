@@ -1,22 +1,11 @@
 /**
- * Stockage des pièces jointes des demandes de prêt.
- *
- * Les fichiers sont écrits sur le disque du service (`server/uploads`), avec
- * une clé de stockage interne qui ne doit jamais être exposée au client.
- *
- * En production multi-instance, ce module est le point de bascule vers le
- * stockage objet Supabase : seule `writeDocument` / `readDocument` sont à
- * remplacer, le reste du module de prêt ignore où sont les fichiers.
+ * Stockage privé et durable des pièces jointes dans Supabase Storage.
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { supabase } from '../supabase.js'
 
-const HERE = path.dirname(fileURLToPath(import.meta.url))
-
-/** `server/uploads` — le dossier est à la racine du service API. */
-export const UPLOAD_DIR = path.resolve(HERE, '../../uploads')
+export const DOCUMENT_BUCKET = 'loan-kyc'
 
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
 
@@ -74,11 +63,15 @@ export async function writeDocument(params: {
   }
 
   const name = safeName(params.originalName, params.mimeType)
-  const directory = path.join(UPLOAD_DIR, params.applicationId, params.documentId)
-  const storageKey = path.join(params.applicationId, params.documentId, name)
-
-  await mkdir(directory, { recursive: true })
-  await writeFile(path.join(directory, name), params.buffer)
+  const storageKey = `${params.applicationId}/${params.documentId}/${name}`
+  const { error } = await supabase.storage.from(DOCUMENT_BUCKET).upload(storageKey, params.buffer, {
+    contentType: params.mimeType,
+    cacheControl: '0',
+    upsert: true,
+  })
+  if (error) {
+    throw new DocumentError('DOCUMENT_STORAGE_FAILED', 'Impossible de stocker le document KYC.', 503)
+  }
 
   return {
     storageKey,
@@ -88,26 +81,22 @@ export async function writeDocument(params: {
   }
 }
 
-/** Lit un document stocké. La clé est résolue sous `UPLOAD_DIR` uniquement. */
+/** Lit un document privé via le serveur; aucune URL publique n'est générée. */
 export async function readDocument(storageKey: string): Promise<{
   buffer: Buffer
   mimeType: string
   name: string
 }> {
-  const resolved = path.resolve(UPLOAD_DIR, storageKey)
-  if (!resolved.startsWith(UPLOAD_DIR + path.sep)) {
+  const normalized = path.posix.normalize(storageKey)
+  if (normalized.startsWith('../') || normalized.startsWith('/') || normalized !== storageKey) {
     throw new DocumentError('DOCUMENT_FORBIDDEN', 'Document inaccessible.', 403)
   }
-  try {
-    const buffer = await readFile(resolved)
-    return {
-      buffer,
-      mimeType: mimeTypeFromName(resolved),
-      name: path.basename(resolved),
-    }
-  } catch {
+  const { data, error } = await supabase.storage.from(DOCUMENT_BUCKET).download(normalized)
+  if (error || !data) {
     throw new DocumentError('DOCUMENT_MISSING', 'Document introuvable.', 404)
   }
+  const name = path.posix.basename(normalized)
+  return { buffer: Buffer.from(await data.arrayBuffer()), mimeType: mimeTypeFromName(name), name }
 }
 
 function mimeTypeFromName(filePath: string): string {

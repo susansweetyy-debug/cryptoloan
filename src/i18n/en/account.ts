@@ -1,5 +1,23 @@
 /** account — en */
 export const account: Record<string, string> = {
+  'account.admin.applicant.title': 'Applicant details',
+  'account.admin.applicant.name': 'Full name',
+  'account.admin.applicant.birth': 'Date of birth',
+  'account.admin.applicant.nationality': 'Nationality',
+  'account.admin.applicant.residence': 'Country of residence',
+  'account.admin.applicant.address': 'Residential address',
+  'account.admin.applicant.profession': 'Profession / status',
+  'account.admin.applicant.employer': 'Employer / business',
+  'account.admin.applicant.income': 'Monthly income',
+  'account.admin.document.applicationStep': 'Attach the requested document to step',
+  'account.admin.workflow.evidence': 'Verification reference / notes',
+  'account.admin.workflow.evidencePlaceholder': 'Enter setup details, test transaction reference, or wallet verification notes',
+  'account.admin.workflow.complete': 'Validate step {step}',
+  'account.admin.workflow.confirmDisbursement': 'Confirm final disbursement complete',
+  'account.admin.workflow.disbursementAddress': 'Loan proceeds destination',
+  'account.admin.notice.workflowStepCompleted': 'Workflow step completed.',
+  'account.admin.notice.disbursementCompleted': 'Final disbursement recorded.',
+  'account.admin.error.disbursementMissing': 'No loan payout request is associated with this application.',
   /* Champs du compte */
   'account.field.email': 'Email address',
   'account.field.phone': 'Phone number',

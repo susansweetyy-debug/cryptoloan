@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  LOAN_WORKFLOW_KEYS,
   uploadLoanDocument,
   type LoanApplication,
 } from '../../lib/loan-api'
@@ -62,6 +63,13 @@ export function LoanRequests({
       {applications.map((application) => {
         const pendingDocuments = application.documents.filter((d) => d.status === 'pending')
         const notifications = application.notifications.slice(0, 3)
+        const currentWorkflowStep = application.workflowStep ?? 2
+        const intakeSteps = [1, 2, 3] as const
+        const intakeComplete = [
+          Boolean(application.applicant?.fullName && application.applicant.addressLine1 && application.applicant.nationality && application.applicant.residenceCountry) && !application.documents.some((d) => d.applicationStep === 1 && d.required && d.status !== 'uploaded'),
+          Boolean(application.applicant?.profession && Number.isFinite(application.applicant.monthlyIncome)) && !application.documents.some((d) => d.applicationStep === 2 && d.required && d.status !== 'uploaded'),
+          application.documents.filter((d) => d.applicationStep === 3 && d.required).every((d) => d.status === 'uploaded'),
+        ]
 
         return (
           <article
@@ -83,6 +91,50 @@ export function LoanRequests({
                 {application.status === 'rejected' && t('loan.status.rejected')}
               </span>
             </div>
+
+            {application.status === 'rejected' ? (
+              <p className="mt-4 rounded-[10px] border border-negative/25 bg-negative/[0.05] p-3 text-[12px] font-semibold text-negative">{t('loan.workflow.rejected')}</p>
+            ) : (
+              <>
+                <section className="mt-4 rounded-[12px] border border-white/8 bg-white/[0.02] p-4" aria-label={t('loan.wizard.progress')}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-[12px] font-semibold text-primary">{t('loan.wizard.progress')}</h4>
+                    <span className="text-[11px] text-muted">{intakeComplete.filter(Boolean).length}/3</span>
+                  </div>
+                  <ol className="mt-3 grid grid-cols-3 gap-2">
+                    {intakeSteps.map((intakeStep, index) => (
+                      <li key={intakeStep} className="flex min-w-0 items-center gap-1.5">
+                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${intakeComplete[index] ? 'bg-positive text-ink-950' : 'bg-white/8 text-muted'}`}>{intakeComplete[index] ? '✓' : intakeStep}</span>
+                        <span className={`text-[10px] leading-3 ${intakeComplete[index] ? 'text-positive' : 'text-muted'}`}>{t(`loan.wizard.applicationStep.${['personal', 'employment', 'loanKyc'][index]}`)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+
+                <section className="mt-3 rounded-[12px] border border-white/8 bg-white/[0.02] p-4" aria-label={t('loan.workflow.title')}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-[12px] font-semibold text-primary">{t('loan.workflow.title')}</h4>
+                    <span className="text-[11px] text-muted">{Math.min(8, currentWorkflowStep - 1)}/8</span>
+                  </div>
+                  <ol className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {LOAN_WORKFLOW_KEYS.map((key, index) => {
+                      const stepNumber = index + 1
+                      const complete = currentWorkflowStep > stepNumber
+                      const current = currentWorkflowStep === stepNumber
+                      return (
+                        <li key={key} className="flex items-center gap-2">
+                          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${complete ? 'bg-positive text-ink-950' : current ? 'bg-brand text-primary' : 'bg-white/8 text-muted'}`}>
+                            {complete ? '✓' : stepNumber}
+                          </span>
+                          <span className={`text-[10px] leading-3 ${complete ? 'text-positive' : current ? 'font-semibold text-primary' : 'text-muted'}`}>{t(key)}</span>
+                          {current && <span className="ml-auto text-[9px] text-brand-light">{t('loan.workflow.current')}</span>}
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </section>
+              </>
+            )}
 
             <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[12px] sm:grid-cols-2">
               <div className="flex items-baseline justify-between gap-3">
@@ -162,7 +214,7 @@ export function LoanRequests({
             )}
 
             {/* Actions */}
-            {application.status === 'approved' && !application.collateral && (
+            {application.status === 'approved' && application.workflowStep === 7 && !application.collateral && (
               <button
                 type="button"
                 onClick={() => onDepositCollateral?.(application)}
@@ -177,7 +229,7 @@ export function LoanRequests({
               </button>
             )}
 
-            {application.status === 'approved' && application.collateral && (
+            {application.status === 'approved' && application.workflowStep >= 8 && application.collateral && (
               <div className="mt-4 rounded-[12px] border border-positive/25 bg-positive/[0.05] p-4">
                 <p className="text-[12px] leading-4 text-secondary">
                   {t('loan.requests.collateralReady', {

@@ -12,6 +12,7 @@ import {
 import { fetchSession, requestDeposit, type SessionState } from '../lib/game-api'
 import { formatUsdc } from '../lib/format'
 import { useT } from '../i18n'
+import { supabase } from '../lib/supabase'
 
 /**
  * Espace « Demande de prêt » : le formulaire, la ligne « Prêt » du compte et
@@ -31,6 +32,7 @@ export function LoanApplicationPage() {
   const [withdrawFor, setWithdrawFor] = useState<LoanApplication | null>(null)
   const [withdrawPassword, setWithdrawPassword] = useState('')
   const [depositAmount, setDepositAmount] = useState('')
+  const [authenticated, setAuthenticated] = useState<boolean | null>(null)
 
   const t = useT()
 
@@ -50,6 +52,24 @@ export function LoanApplicationPage() {
       .then(setSession)
       .catch(() => undefined)
   }, [refresh, t])
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuthenticated(false)
+      return
+    }
+    let active = true
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) setAuthenticated(Boolean(data.session?.user))
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, authSession) => {
+      setAuthenticated(Boolean(authSession?.user))
+    })
+    return () => {
+      active = false
+      listener.subscription.unsubscribe()
+    }
+  }, [])
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -244,7 +264,20 @@ export function LoanApplicationPage() {
         )}
 
         <div className="mt-8 grid gap-4 lg:grid-cols-2">
-          <LoanWizard onSubmitted={refresh} />
+          {authenticated === null ? (
+            <p className="rounded-[16px] border border-white/8 bg-ink-850 p-5 text-[13px] text-secondary">{t('account.loading')}</p>
+          ) : authenticated ? (
+            <LoanWizard onSubmitted={refresh} />
+          ) : (
+            <section className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
+              <h2 className="text-[16px] font-semibold text-primary">{t('loan.application.authRequired.title')}</h2>
+              <p className="mt-2 text-[13px] leading-5 text-secondary">{t('loan.application.authRequired.body')}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link to="/connexion" className="rounded-[9px] bg-brand px-4 py-2 text-[12px] font-semibold text-primary">{t('nav.login')}</Link>
+                <Link to="/inscription" className="rounded-[9px] border border-white/12 px-4 py-2 text-[12px] font-semibold text-secondary">{t('nav.createAccount')}</Link>
+              </div>
+            </section>
+          )}
           <LoanRequests
             applications={applications}
             onChanged={refresh}

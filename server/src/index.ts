@@ -6,6 +6,7 @@ import { withSession } from './http.js'
 import { supabase } from './supabase.js'
 import { adminRouter, gameRouter } from './game/routes.js'
 import { adminLoanRouter, loanRouter } from './loan/routes.js'
+import { loadPersistedApplications } from './loan/applications.js'
 import { sweepSessions } from './game/sessions.js'
 
 const app = express()
@@ -88,6 +89,13 @@ const sweeper = setInterval(() => {
 sweeper.unref?.()
 
 const port = env.PORT
-app.listen(port, () => {
-  console.log(`cryptoloan-api à l'écoute sur le port ${port}`)
-})
+loadPersistedApplications()
+  .then(() => {
+    app.listen(port, () => {
+      console.log(`cryptoloan-api à l'écoute sur le port ${port}`)
+    })
+  })
+  .catch((error) => {
+    console.error(error)
+    process.exit(1)
+  })

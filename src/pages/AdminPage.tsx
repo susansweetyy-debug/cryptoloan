@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   decideAdminLoan,
+  completeAdminLoanDisbursement,
+  completeAdminLoanStep,
   downloadAdminDocument,
   fetchAdminLoans,
   requestAdminLoanDocument,
+  LOAN_WORKFLOW_KEYS,
   type AdminLoanApplication,
 } from '../lib/loan-api'
 import { apiFetch } from '../lib/api'
@@ -51,6 +54,8 @@ export function AdminPage() {
   const [sessions, setSessions] = useState<AdminSession[]>([])
   const [note, setNote] = useState('')
   const [documentLabel, setDocumentLabel] = useState('')
+  const [documentStep, setDocumentStep] = useState<1 | 2 | 3>(3)
+  const [workflowNote, setWorkflowNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -105,10 +110,33 @@ export function AdminPage() {
         application.id,
         application.sessionId,
         documentLabel || t('account.admin.document.defaultLabel'),
+        documentStep,
       )
       setDocumentLabel('')
       await load()
       setNotice('account.admin.notice.documentRequested')
+    })
+
+  const completeWorkflow = (application: AdminLoanApplication) =>
+    run(async () => {
+      await completeAdminLoanStep(
+        adminKey,
+        application.id,
+        application.sessionId,
+        application.workflowStep,
+        workflowNote,
+      )
+      setWorkflowNote('')
+      await load()
+      setNotice('account.admin.notice.workflowStepCompleted')
+    })
+
+  const completeDisbursement = (application: AdminLoanApplication) =>
+    run(async () => {
+      if (!application.withdrawalRequestId) throw new Error('account.admin.error.disbursementMissing')
+      await completeAdminLoanDisbursement(adminKey, application.id, application.sessionId, application.withdrawalRequestId)
+      await load()
+      setNotice('account.admin.notice.disbursementCompleted')
     })
 
   const resolveRequest = (
@@ -122,6 +150,12 @@ export function AdminPage() {
         headers: { 'x-admin-key': adminKey },
         body: { sessionId, requestId, status },
       })
+      const matchingApplication = status === 'approved'
+        ? applications.find((application) => application.sessionId === sessionId && application.withdrawalRequestId === requestId)
+        : undefined
+      if (matchingApplication) {
+        await completeAdminLoanDisbursement(adminKey, matchingApplication.id, sessionId, requestId)
+      }
       await load()
       setNotice(
         status === 'approved' ? 'account.admin.notice.requestHandled' : 'account.admin.notice.requestRejected',
@@ -289,6 +323,49 @@ export function AdminPage() {
                       </div>
                     </dl>
 
+                    <section className="mt-4 rounded-[12px] border border-white/8 bg-white/[0.02] p-4">
+                      <h4 className="text-[12px] font-semibold text-primary">{t('account.admin.applicant.title')}</h4>
+                      <dl className="mt-3 grid gap-x-5 gap-y-2 text-[11px] sm:grid-cols-2">
+                        <div><dt className="text-muted">{t('account.admin.applicant.name')}</dt><dd className="text-secondary">{application.applicant.fullName}</dd></div>
+                        <div><dt className="text-muted">{t('account.admin.applicant.birth')}</dt><dd className="text-secondary">{application.applicant.dateOfBirth}</dd></div>
+                        <div><dt className="text-muted">{t('account.admin.applicant.nationality')}</dt><dd className="text-secondary">{application.applicant.nationality}</dd></div>
+                        <div><dt className="text-muted">{t('account.admin.applicant.residence')}</dt><dd className="text-secondary">{application.applicant.residenceCountry}</dd></div>
+                        <div className="sm:col-span-2"><dt className="text-muted">{t('account.admin.applicant.address')}</dt><dd className="text-secondary">{[application.applicant.addressLine1, application.applicant.addressLine2, application.applicant.postalCode, application.applicant.city].filter(Boolean).join(', ')}</dd></div>
+                        <div><dt className="text-muted">{t('account.admin.applicant.profession')}</dt><dd className="text-secondary">{application.applicant.profession} · {t(`loan.wizard.employment.${application.applicant.employmentStatus}`)}</dd></div>
+                        <div><dt className="text-muted">{t('account.admin.applicant.employer')}</dt><dd className="text-secondary">{application.applicant.employer || '—'}</dd></div>
+                        <div><dt className="text-muted">{t('account.admin.applicant.income')}</dt><dd className="text-secondary">{new Intl.NumberFormat(getLocaleTag(), { maximumFractionDigits: 2 }).format(application.applicant.monthlyIncome)} {application.applicant.incomeCurrency}</dd></div>
+                      </dl>
+                    </section>
+
+                    <section className="mt-3 rounded-[12px] border border-white/8 bg-white/[0.02] p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-[12px] font-semibold text-primary">{t('loan.workflow.title')}</h4>
+                        <span className="text-[11px] text-muted">{Math.min(8, application.workflowStep - 1)}/8</span>
+                      </div>
+                      <ol className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {LOAN_WORKFLOW_KEYS.map((key, index) => {
+                          const stepNumber = index + 1
+                          const done = application.workflowStep > stepNumber
+                          const current = application.workflowStep === stepNumber
+                          return <li key={key} className="flex items-center gap-2"><span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${done ? 'bg-positive text-ink-950' : current ? 'bg-brand text-primary' : 'bg-white/8 text-muted'}`}>{done ? '✓' : stepNumber}</span><span className={`text-[10px] ${done ? 'text-positive' : current ? 'font-semibold text-primary' : 'text-muted'}`}>{t(key)}</span></li>
+                        })}
+                      </ol>
+                      {application.status === 'approved' && application.workflowStep >= 4 && application.workflowStep <= 6 && (
+                        <div className="mt-4 border-t border-white/8 pt-3">
+                          <label className="block text-[11px] text-secondary">{t('account.admin.workflow.evidence')}
+                            <input className="mt-1.5 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none" value={workflowNote} onChange={(event) => setWorkflowNote(event.target.value)} placeholder={t('account.admin.workflow.evidencePlaceholder')} />
+                          </label>
+                          <button type="button" onClick={() => completeWorkflow(application)} disabled={busy || !workflowNote.trim()} className="mt-3 h-9 rounded-[9px] bg-brand px-4 text-[12px] font-semibold text-primary disabled:opacity-50">{t('account.admin.workflow.complete', { step: application.workflowStep })}</button>
+                        </div>
+                      )}
+                      {application.status === 'approved' && application.workflowStep === 8 && application.withdrawalRequestId && (
+                        <div className="mt-4 border-t border-white/8 pt-3">
+                          {application.withdrawalAddress && <p className="text-[11px] text-secondary">{t('account.admin.workflow.disbursementAddress')} · {formatUsdc(application.amount)}<code className="mt-1 block break-all rounded bg-white/[0.04] p-2 text-[10px] text-primary">{application.withdrawalAddress}</code></p>}
+                          <button type="button" onClick={() => completeDisbursement(application)} disabled={busy} className="mt-3 h-9 rounded-[9px] bg-positive px-4 text-[12px] font-semibold text-ink-950 disabled:opacity-50">{t('account.admin.workflow.confirmDisbursement')}</button>
+                        </div>
+                      )}
+                    </section>
+
                     {application.purpose && (
                       <p className="mt-3 text-[12px] leading-4 text-muted">
                         {t('account.admin.application.purpose', { purpose: application.purpose })}
@@ -299,7 +376,7 @@ export function AdminPage() {
                       <ul className="mt-3 space-y-1.5 border-t border-white/8 pt-3 text-[12px]">
                         {application.documents.map((document) => (
                           <li key={document.id} className="flex items-center justify-between gap-3">
-                            <span className="text-secondary">{document.label}</span>
+                            <span className="text-secondary">{document.label} · {t(`loan.wizard.applicationStep.${['personal', 'employment', 'loanKyc'][document.applicationStep - 1]}`)}</span>
                             {document.file ? (
                               <button
                                 type="button"
@@ -362,6 +439,11 @@ export function AdminPage() {
                           onChange={(e) => setDocumentLabel(e.target.value)}
                           placeholder={t('account.admin.document.placeholder')}
                         />
+                        <label className="mt-3 block text-[11px] text-secondary">{t('account.admin.document.applicationStep')}
+                          <select className="mt-1.5 h-9 w-full rounded-[9px] border border-white/10 bg-ink-900 px-3 text-[12px] text-primary" value={documentStep} onChange={(event) => setDocumentStep(Number(event.target.value) as 1 | 2 | 3)}>
+                            {[1, 2, 3].map((value) => <option key={value} value={value}>{value}. {t(`loan.wizard.applicationStep.${['personal', 'employment', 'loanKyc'][value - 1]}`)}</option>)}
+                          </select>
+                        </label>
                       </div>
                     )}
                   </article>

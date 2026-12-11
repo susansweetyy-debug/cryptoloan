@@ -19,6 +19,8 @@ import { findSessionById, type GameSession } from '../game/sessions.js'
 import {
   activeLoanView,
   attachDocument,
+  completeLoanDisbursement,
+  completeWorkflowStep,
   createApplication,
   decideApplication,
   depositCollateral,
@@ -29,6 +31,7 @@ import {
   listAllApplications,
   loanView,
   markNotificationsRead,
+  persistApplication,
   requestDocument,
   requestLoanWithdrawal,
 } from './applications.js'
@@ -62,12 +65,14 @@ loanRouter.get(
 /** Toutes les demandes du client + la ligne « Prêt » du compte. */
 loanRouter.get(
   '/applications',
-  handle((req, res) => {
+  handle(async (req, res) => {
     const session = withSession(req, res)
     const accountId = session.account?.id ?? null
-    const applications = listApplicationsFor(session.id, accountId).map(loanView)
+    const records = listApplicationsFor(session.id, accountId)
+    const applications = records.map(loanView)
     const loan = activeLoanView(session.id, accountId)
     const unread = markNotificationsRead(session.id, accountId)
+    await Promise.all(records.map(persistApplication))
     res.json({ applications, loan, unread })
   }),
 )
@@ -75,14 +80,59 @@ loanRouter.get(
 /** Envoi d'une demande : le client remplit et confirme en une seule fois. */
 loanRouter.post(
   '/applications',
-  handle((req, res) => {
+  upload.fields([
+    { name: 'identityDocument', maxCount: 1 },
+    { name: 'proofOfAddress', maxCount: 1 },
+  ]),
+  handle(async (req, res) => {
     const session = withSession(req, res)
+    if (!session.account?.id) {
+      res.status(401).json({ error: 'Connectez-vous pour conserver et suivre votre demande de prêt.', code: 'AUTHENTICATION_REQUIRED' })
+      return
+    }
+    const files = req.files as Record<string, Express.Multer.File[]> | undefined
+    const identityDocument = files?.identityDocument?.[0]
+    const proofOfAddress = files?.proofOfAddress?.[0]
+    if (!identityDocument || !proofOfAddress) {
+      res.status(400).json({ error: 'Ajoutez une pièce d’identité et un justificatif de domicile pour soumettre le dossier.', code: 'KYC_DOCUMENTS_REQUIRED' })
+      return
+    }
+    let applicant = req.body?.applicant
+    if (typeof applicant === 'string') {
+      try { applicant = JSON.parse(applicant) } catch {
+        res.status(400).json({ error: 'Les informations du demandeur sont invalides.', code: 'APPLICANT_DETAILS_INVALID' })
+        return
+      }
+    }
     const application = createApplication(session, {
       amount: Number(req.body?.amount),
       months: Number(req.body?.months),
       collateralSymbol: String(req.body?.collateralSymbol ?? ''),
       purpose: typeof req.body?.purpose === 'string' ? req.body.purpose : undefined,
+      applicant,
     })
+    for (const [field, file] of [
+      ['identity', identityDocument],
+      ['proof_of_address', proofOfAddress],
+    ] as const) {
+      const slot = application.documents.find((document) => document.kind === field)
+      if (!slot) continue
+      const stored = await writeDocument({
+        applicationId: application.id,
+        documentId: slot.id,
+        originalName: file.originalname,
+        mimeType: file.mimetype,
+        buffer: file.buffer,
+      })
+      attachDocument(session, application.id, slot.id, {
+        name: stored.name,
+        size: stored.size,
+        mimeType: stored.mimeType,
+        uploadedAt: Date.now(),
+        storageKey: stored.storageKey,
+      })
+    }
+    await persistApplication(application)
     res.json({
       application: loanView(application),
       loan: activeLoanView(session.id, session.account?.id ?? null),
@@ -131,6 +181,7 @@ loanRouter.post(
       uploadedAt: Date.now(),
       storageKey: stored.storageKey,
     })
+    await persistApplication(updated)
 
     res.json({
       application: loanView(updated),
@@ -142,9 +193,10 @@ loanRouter.post(
 /** Dépôt de la garantie : c'est ce qui ouvre le retrait du montant du prêt. */
 loanRouter.post(
   '/applications/:id/collateral',
-  handle((req, res) => {
+  handle(async (req, res) => {
     const session = withSession(req, res)
     const result = depositCollateral(session, req.params.id, Number(req.body?.units))
+    await persistApplication(result.application)
     res.json({
       application: loanView(result.application),
       collateral: result.collateral,
@@ -156,7 +208,7 @@ loanRouter.post(
 /** Demande de retrait du montant du prêt (garantie constituée). */
 loanRouter.post(
   '/applications/:id/withdrawal',
-  handle((req, res) => {
+  handle(async (req, res) => {
     const session = withSession(req, res)
     const result = requestLoanWithdrawal(
       session,
@@ -167,6 +219,7 @@ loanRouter.post(
           loanApplicationId: req.params.id,
         }),
     )
+    await persistApplication(result.application)
     res.json({
       application: loanView(result.application),
       request: result.request,
@@ -261,23 +314,18 @@ adminLoanRouter.get(
 /** Décision : approbation (crédit gelé), refus, ou pièces complémentaires. */
 adminLoanRouter.post(
   '/applications/:id/decision',
-  handle((req, res) => {
-    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId : ''
-    const session = findSessionById(sessionId)
-    if (!session) {
-      res.status(404).json({ error: 'Session introuvable ou expirée.' })
-      return
-    }
+  handle(async (req, res) => {
     const decision =
       req.body?.decision === 'approved' || req.body?.decision === 'rejected'
         ? req.body.decision
         : 'needs_documents'
     const application = decideApplication(
-      session,
+      req.params.id,
       req.params.id,
       decision,
       typeof req.body?.note === 'string' ? req.body.note : undefined,
     )
+    await persistApplication(application)
     res.json({ application: loanView(application) })
   }),
 )
@@ -285,19 +333,45 @@ adminLoanRouter.post(
 /** Demande d'une pièce supplémentaire. */
 adminLoanRouter.post(
   '/applications/:id/documents',
-  handle((req, res) => {
-    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId : ''
-    const session = findSessionById(sessionId)
-    if (!session) {
-      res.status(404).json({ error: 'Session introuvable ou expirée.' })
-      return
-    }
+  handle(async (req, res) => {
     const application = requestDocument(
-      session,
+      req.params.id,
       req.params.id,
       String(req.body?.label ?? ''),
       req.body?.required !== false,
+      req.body?.applicationStep === 1 || req.body?.applicationStep === 2
+        ? req.body.applicationStep
+        : 3,
     )
+    await persistApplication(application)
+    res.json({ application: loanView(application) })
+  }),
+)
+
+/** Validation des étapes cash-out par l'administration, sans saut d'étape. */
+adminLoanRouter.post(
+  '/applications/:id/workflow',
+  handle(async (req, res) => {
+    const application = completeWorkflowStep(
+      req.params.id,
+      req.params.id,
+      Number(req.body?.completedStep),
+      typeof req.body?.note === 'string' ? req.body.note : undefined,
+    )
+    await persistApplication(application)
+    res.json({ application: loanView(application) })
+  }),
+)
+
+/** Clôture l'étape finale une fois le retrait du prêt approuvé. */
+adminLoanRouter.post(
+  '/applications/:id/disbursement',
+  handle(async (req, res) => {
+    const application = completeLoanDisbursement(
+      req.params.id,
+      String(req.body?.requestId ?? ''),
+    )
+    await persistApplication(application)
     res.json({ application: loanView(application) })
   }),
 )
