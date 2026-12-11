@@ -1,5 +1,5 @@
 /**
- * Configuration du jeu « Cryptoloan Heat ».
+ * Configuration du jeu « Crypto Jackpot ».
  *
  * Tous les paramètres commercialement sensibles sont définis côté serveur :
  * la mise automatique, les profits des super combos, le bonus de fin de

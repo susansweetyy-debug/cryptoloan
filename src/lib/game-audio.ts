@@ -1,5 +1,5 @@
 /**
- * Moteur sonore du jeu « Cryptoloan Heat ».
+ * Moteur sonore de « Crypto Jackpot ».
  *
  * Tous les sons sont synthétisés à la volée par l'API Web Audio : aucun
  * fichier audio n'est embarqué, donc aucun poids supplémentaire dans le

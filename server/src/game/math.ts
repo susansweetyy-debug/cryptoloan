@@ -1,5 +1,5 @@
 /**
- * Mathématique de « Cryptoloan Heat » — source de vérité unique.
+ * Mathématique de « Crypto Jackpot » — source de vérité unique.
  *
  * Ce module ne dépend d'aucun autre fichier. Il est importé :
  *   - par le moteur du jeu côté serveur (server/src/game/engine.ts) ;
@@ -10,7 +10,7 @@
  * règles sont pilotées par le serveur (server/src/game/config.ts).
  */
 
-export type SymbolId = 'ROCK' | 'CRO' | 'DOGE' | 'SOL' | 'ETH' | 'BTC' | 'CROWN'
+export type SymbolId = 'XRP' | 'CRO' | 'DOGE' | 'SOL' | 'ETH' | 'BTC' | 'CROWN'
 
 export type SymbolDef = {
   id: SymbolId
@@ -25,7 +25,7 @@ export type SymbolDef = {
 }
 
 export const SYMBOL_DEFS: Record<SymbolId, SymbolDef> = {
-  ROCK: { id: 'ROCK', label: 'Pierre', color: '#565F76', p: 0.4, pays: null },
+  XRP: { id: 'XRP', label: 'XRP', color: '#23292F', p: 0.4, pays: null },
   CRO: { id: 'CRO', label: 'CRO', color: '#0052FF', p: 0.18, pays: [0.5, 1.2, 4.5] },
   DOGE: { id: 'DOGE', label: 'DOGE', color: '#C2A633', p: 0.15, pays: [0.7, 1.6, 7.5] },
   SOL: { id: 'SOL', label: 'SOL', color: '#14F195', p: 0.11, pays: [1.0, 2.2, 10] },
@@ -89,7 +89,7 @@ function pickSymbol(rng: () => number): SymbolId {
     acc += SYMBOL_DEFS[id].p
     if (r < acc) return id
   }
-  return 'ROCK'
+  return 'XRP'
 }
 
 /** Tire une grille 5 × 3. Chaque case est tirée indépendamment. */

@@ -1,8 +1,8 @@
 /** game — en */
 export const game: Record<string, string> = {
   /* Hero */
-  'game.hero.eyebrow': 'Cryptoloan Heat · 18+',
-  'game.hero.title': 'Your next spin is waiting',
+  'game.hero.eyebrow': 'Crypto Jackpot · 18+',
+  'game.hero.title': 'Crypto Jackpot',
   'game.hero.subtitle':
     'Fund your game balance, start a sequence and spin. 18+ only — play responsibly.',
 
@@ -60,13 +60,13 @@ export const game: Record<string, string> = {
   'game.account.request.pending': 'Pending',
 
   /* Zone de jeu */
-  'game.title': 'Cryptoloan Heat',
-  'game.tagline': 'Spin the reels. Land the heat.',
+  'game.title': 'Crypto Jackpot',
+  'game.tagline': 'Match the crypto. Hit the jackpot.',
   'game.sound.on': 'Enable sound',
   'game.sound.off': 'Mute sound',
   'game.spinning': 'Spinning…',
-  'game.spin': 'Spin · {amount}',
-  'game.startSequence': 'Start a sequence',
+  'game.spin': 'Start next round',
+  'game.startSequence': 'Start',
   'game.loading': 'Loading the game…',
   'game.unavailable.title': 'Game service unavailable',
   'game.error.service': 'The game service is unavailable.',
@@ -74,13 +74,14 @@ export const game: Record<string, string> = {
 
   /* Solde de jeu */
   'game.balance.label': 'Game balance',
+  'game.profit.label': 'Sequence profit',
   'game.balance.transferred': '{amount} transferred to your game balance.',
   'game.transfer.button': 'Transfer (+{amount})',
   'game.transfer.today': 'Transferred today: {today} / {limit}',
   'game.transfer.todayLabel': 'Transferred today',
 
   /* Séquence */
-  'game.sequence.label': 'Sequence',
+  'game.sequence.label': 'Rounds',
   'game.sequence.done': '{done} / {total}',
   'game.sequence.completed': '{count} completed',
   'game.sequence.remaining': '{count} spins left',
@@ -116,7 +117,7 @@ export const game: Record<string, string> = {
 
   /* Règles du jeu : affichées à la demande, sur la page du jeu */
   'game.rules.button': 'How it works',
-  'game.rules.title': 'How Cryptoloan Heat works',
+  'game.rules.title': 'How Crypto Jackpot works',
   'game.rules.spin.title': 'Spin and land the heat',
   'game.rules.spin.body':
     'Each spin stakes {stake} of your game balance. A winning symbol adds one heat point, the special symbol adds two. At {heat} heat points the super combo unlocks.',
@@ -132,7 +133,7 @@ export const game: Record<string, string> = {
     'Transfer {transfer} per day. Withdrawal {withdrawal} per day. Maximum negative balance {maxNegative}.',
   'game.rules.responsible.title': 'Responsible play',
   'game.rules.responsible.body':
-    '18+ only. You can set a self-exclusion at any time from the game page.',
+    '18+ only. Self-exclusion periods are available in Settings.',
   'game.rules.close': 'Close',
 
   /* Résultat d'un tour */
@@ -146,7 +147,6 @@ export const game: Record<string, string> = {
 
   /* Symboles */
   'game.symbol.crown': 'Crown',
-  'game.symbol.coin': 'Heat coin',
 
   /* Protections */
   'game.session.reminder': 'Session reminder',
@@ -165,6 +165,6 @@ export const game: Record<string, string> = {
   'game.age.eyebrow': 'Game of chance',
   'game.age.title': '18 and over',
   'game.age.body':
-    'Cryptoloan Heat is a real-money game settled in USDC, reserved for adults. You can transfer and withdraw freely, and you can self-exclude at any moment.',
+    'Crypto Jackpot is an 18+ real-money game settled in USDC. Manage your funds from your account and set self-exclusion in Settings.',
   'game.age.accept': "I'm 18 or older, I accept",
 }

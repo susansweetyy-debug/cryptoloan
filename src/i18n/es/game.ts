@@ -1,8 +1,8 @@
 /** game — es */
 export const game: Record<string, string> = {
   /* Hero */
-  'game.hero.eyebrow': 'Cryptoloan Heat · 18+',
-  'game.hero.title': 'Su próxima tirada está esperando',
+  'game.hero.eyebrow': 'Crypto Jackpot · 18+',
+  'game.hero.title': 'Crypto Jackpot',
   'game.hero.subtitle':
     'Cargue su saldo de juego, inicie una secuencia y juegue. Solo 18+ — juegue con responsabilidad.',
 
@@ -60,13 +60,13 @@ export const game: Record<string, string> = {
   'game.account.request.pending': 'Pendiente',
 
   /* Zone de jeu */
-  'game.title': 'Cryptoloan Heat',
-  'game.tagline': 'Gire los carretes. Aterrice el Heat.',
+  'game.title': 'Crypto Jackpot',
+  'game.tagline': 'Alinea las criptos. Gana el jackpot.',
   'game.sound.on': 'Activar el sonido',
   'game.sound.off': 'Silenciar el sonido',
   'game.spinning': 'Girando…',
-  'game.spin': 'Giro · {amount}',
-  'game.startSequence': 'Iniciar una secuencia',
+  'game.spin': 'Jugar la siguiente ronda',
+  'game.startSequence': 'Start',
   'game.loading': 'Cargando el juego…',
   'game.unavailable.title': 'Servicio de juego no disponible',
   'game.error.service': 'El servicio de juego no está disponible.',
@@ -74,13 +74,14 @@ export const game: Record<string, string> = {
 
   /* Solde de jeu */
   'game.balance.label': 'Saldo de juego',
+  'game.profit.label': 'Beneficio de la secuencia',
   'game.balance.transferred': '{amount} transferidos a su saldo de juego.',
   'game.transfer.button': 'Transferir (+{amount})',
   'game.transfer.today': 'Transferido hoy: {today} / {limit}',
   'game.transfer.todayLabel': 'Transferido hoy',
 
   /* Séquence */
-  'game.sequence.label': 'Secuencia',
+  'game.sequence.label': 'Tiradas',
   'game.sequence.done': '{done} / {total}',
   'game.sequence.completed': '{count} completadas',
   'game.sequence.remaining': '{count} tiradas restantes',
@@ -117,7 +118,7 @@ export const game: Record<string, string> = {
 
   /* Reglas del juego: se muestran bajo demanda, en la página del juego */
   'game.rules.button': 'Cómo funciona',
-  'game.rules.title': 'Cómo funciona Cryptoloan Heat',
+  'game.rules.title': 'Cómo funciona Crypto Jackpot',
   'game.rules.spin.title': 'Gira y acumula calor',
   'game.rules.spin.body':
     'Cada tirada apuesta {stake} de tu saldo de juego. Un símbolo ganador añade un punto de calor y el símbolo especial añade dos. Con {heat} puntos de calor se desbloquea el super combo.',
@@ -133,7 +134,7 @@ export const game: Record<string, string> = {
     'Transferencia {transfer} al día. Retirada {withdrawal} al día. Saldo negativo máximo {maxNegative}.',
   'game.rules.responsible.title': 'Juego responsable',
   'game.rules.responsible.body':
-    'Solo para mayores de 18 años. Puedes activar la autoexclusión en cualquier momento desde la página del juego.',
+    'Solo para mayores de 18 años. Las opciones de autoexclusión están en Ajustes.',
   'game.rules.close': 'Cerrar',
 
   /* Résultat d'un tour */
@@ -147,7 +148,6 @@ export const game: Record<string, string> = {
 
   /* Symboles */
   'game.symbol.crown': 'Corona',
-  'game.symbol.coin': 'Moneda Heat',
 
   /* Protections */
   'game.session.reminder': 'Recordatorio de sesión',
@@ -166,6 +166,6 @@ export const game: Record<string, string> = {
   'game.age.eyebrow': 'Juego de azar',
   'game.age.title': '18 años o más',
   'game.age.body':
-    'Cryptoloan Heat es un juego con dinero real liquidado en USDC, reservado a adultos. Puede transferir y retirar libremente, y puede autoexcluirse en cualquier momento.',
+    'Crypto Jackpot es un juego para mayores de 18 años liquidado en USDC. Gestione sus fondos desde su cuenta y configure la autoexclusión en Ajustes.',
   'game.age.accept': 'Tengo 18 años o más y acepto',
 }

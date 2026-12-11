@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import btcLogo from '../../assets/coin-logos/BTC.svg?url'
+import croLogo from '../../assets/coin-logos/CRO.svg?url'
+import dogeLogo from '../../assets/coin-logos/DOGE.svg?url'
+import ethLogo from '../../assets/coin-logos/ETH.svg?url'
+import solLogo from '../../assets/coin-logos/SOL.svg?url'
+import xrpLogo from '../../assets/coin-logos/XRP.svg?url'
 import {
-  describeAmount,
   fetchGameConfig,
   fetchSession,
   confirmAge as apiConfirmAge,
   playSpin,
-  resolveAmount,
-  selfExclude as apiSelfExclude,
   startSequence as apiStartSequence,
   submitPendingCombo,
   type ComboTier,
@@ -33,7 +36,6 @@ import {
   unlockAudio,
 } from '../../lib/game-audio'
 
-const SESSION_REMINDER_MS = 20 * 60 * 60 * 1000
 const REELS = 5
 /** Cellules rendues par bande défilante (3 visibles + tampon). */
 const STRIP_CELLS = 10
@@ -48,19 +50,22 @@ const BRAKE_MS = 620
 /** Temps de tenue des cylindres pendant le suspense du super combo. */
 const COMBO_HOLD = 1650
 
-const EXCLUSION_DURATIONS = [
-  { id: '24h', ms: 24 * 60 * 60 * 1000 },
-  { id: '7d', ms: 7 * 24 * 60 * 60 * 1000 },
-  { id: '30d', ms: 30 * 24 * 60 * 60 * 1000 },
-]
-
 const INITIAL_GRID = [
-  ['ROCK', 'CRO', 'DOGE'],
-  ['ETH', 'ROCK', 'SOL'],
+  ['XRP', 'CRO', 'DOGE'],
+  ['ETH', 'XRP', 'SOL'],
   ['BTC', 'CROWN', 'CRO'],
   ['DOGE', 'SOL', 'ETH'],
-  ['CRO', 'ROCK', 'BTC'],
+  ['CRO', 'XRP', 'BTC'],
 ]
+
+const COIN_LOGOS: Record<string, string> = {
+  BTC: btcLogo,
+  CRO: croLogo,
+  DOGE: dogeLogo,
+  ETH: ethLogo,
+  SOL: solLogo,
+  XRP: xrpLogo,
+}
 
 type ReelPhase = 'idle' | 'running' | 'stopped'
 
@@ -90,19 +95,11 @@ type ReelAnim = {
 
 /* ── Symboles ──────────────────────────────────────────────────── */
 
-/**
- * Symbole « Heat » : la pierre muette du serveur est remplacée visuellement
- * par une pièce à l'emblème H. Sa probabilité et ses gains ne changent pas,
- * seule l'apparence change — aucune case ne reste vide.
- */
+/** Les crypto-monnaies utilisent leurs logos ; la couronne reste le symbole jackpot. */
 function glyphMarkup(symbol: string, info: SymbolInfo | undefined): string {
-  if (symbol === 'ROCK') {
-    return `<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs><linearGradient id="clHeatCoin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5EEAD4"/><stop offset="1" stop-color="#4F46E5"/></linearGradient></defs>
-      <path d="M20 3.2 34.4 11v18L20 36.8 5.6 29V11L20 3.2Z" fill="url(#clHeatCoin)" stroke="#A5F3FC" stroke-opacity=".55" stroke-width="1.1" stroke-linejoin="round"/>
-      <path d="M20 9.8 27.4 14v10L20 28.2 12.6 24V14L20 9.8Z" fill="#050B1C" fill-opacity=".5"/>
-      <path d="M17 13.4v5.4M23 13.4v5.4M17 16.1h6" stroke="#CFFAFE" stroke-width="2" stroke-linecap="round"/>
-    </svg>`
+  const logo = COIN_LOGOS[symbol]
+  if (logo) {
+    return `<img src="${logo}" alt="" aria-hidden="true" draggable="false" class="h-full w-full object-contain drop-shadow-[0_2px_5px_rgba(0,0,0,0.45)]" />`
   }
 
   if (symbol === 'CROWN') {
@@ -192,8 +189,10 @@ function Confetti() {
 
 export function HeatGame({
   onSessionChange,
+  onRulesClick,
 }: {
   onSessionChange?: (session: SessionState) => void
+  onRulesClick?: () => void
 }) {
   const t = useT()
   const [config, setConfig] = useState<GameConfig | null>(null)
@@ -205,13 +204,14 @@ export function HeatGame({
   const [spinning, setSpinning] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [sessionNotice, setSessionNotice] = useState(false)
   const [phases, setPhases] = useState<ReelPhase[]>(() =>
     Array.from({ length: REELS }, () => 'idle' as ReelPhase),
   )
   const [revealed, setRevealed] = useState(false)
   const [combo, setCombo] = useState<ComboState | null>(null)
   const [soundOn, setSoundOn] = useState(isSoundEnabled)
+  const [sequenceProfit, setSequenceProfit] = useState(0)
+  const sequenceProfitRef = useRef(0)
 
   /* Références d'animation : mutées hors du cycle React. */
   const reelsRef = useRef<ReelAnim[]>(
@@ -254,6 +254,15 @@ export function HeatGame({
     onSessionChange?.(next)
   }
 
+  const saveSequenceProfit = (next: number) => {
+    const rounded = Math.round(next * 100) / 100
+    sequenceProfitRef.current = rounded
+    setSequenceProfit(rounded)
+    if (session?.sessionId) {
+      window.sessionStorage.setItem(`cryptojackpot-profit:${session.sessionId}`, String(rounded))
+    }
+  }
+
   const winningPositions = useMemo(() => {
     const set = new Set<string>()
     outcome?.result.wins.forEach((win) =>
@@ -270,6 +279,9 @@ export function HeatGame({
       const [{ config, symbols }, state] = await Promise.all([fetchGameConfig(), fetchSession()])
       setConfig(config)
       setSymbols(symbols)
+      const savedProfit = Number(window.sessionStorage.getItem(`cryptojackpot-profit:${state.sessionId}`))
+      sequenceProfitRef.current = Number.isFinite(savedProfit) ? savedProfit : 0
+      setSequenceProfit(sequenceProfitRef.current)
       applySession(state)
     } catch (e) {
       setError(e instanceof Error ? e.message : t('game.error.service'))
@@ -280,20 +292,12 @@ export function HeatGame({
     void load()
   }, [load])
 
-  useEffect(() => {
-    const started = Date.now()
-    const tick = window.setInterval(() => {
-      if (Date.now() - started > SESSION_REMINDER_MS) setSessionNotice(true)
-    }, 30_000)
-    return () => window.clearInterval(tick)
-  }, [])
-
   /* ── Bande défilante ────────────────────────────────────────── */
 
   /** Symbole visuel tiré au sort pour la bande (sans effet sur le résultat). */
   const pickVisual = useCallback(() => {
     const pool = symbols
-    if (pool.length === 0) return 'ROCK'
+    if (pool.length === 0) return 'XRP'
     const total = pool.reduce((sum, s) => sum + s.p, 0)
     let r = Math.random() * total
     for (const symbol of pool) {
@@ -522,7 +526,9 @@ export function HeatGame({
 
   const startSequence = () =>
     run(async () => {
-      applySession(await apiStartSequence())
+      const next = await apiStartSequence()
+      saveSequenceProfit(0)
+      applySession(next)
       setMessage(t('game.sequence.opened'))
     })
 
@@ -568,6 +574,13 @@ export function HeatGame({
       const result = await playSpin(tierId)
       outcomeRef.current = result
       setOutcome(result)
+      saveSequenceProfit(
+        sequenceProfitRef.current +
+          result.result.payout +
+          (result.pending ? 0 : result.profit) +
+          result.sequenceBonus -
+          result.stake,
+      )
       applySession(result.session)
       setMessage(describeSpin(result, tierId, config, t))
 
@@ -588,14 +601,10 @@ export function HeatGame({
     }
   }
 
-  const exclude = (durationMs: number) =>
-    run(async () => {
-      applySession(await apiSelfExclude(durationMs))
-    })
-
   const submitCombo = () =>
     run(async () => {
       const result = await submitPendingCombo()
+      saveSequenceProfit(sequenceProfitRef.current + result.profit + result.payout)
       applySession(result.session)
       playComboReveal()
       setMessage(
@@ -728,165 +737,70 @@ export function HeatGame({
   }
 
   const sequence = session.sequence
-  const canPlay =
-    sequence.active && !busy && !spinning && session.balance >= config.limits.minBalanceToPlay
-  const comboReady =
-    session.heat >= config.combo.heatRequired &&
-    sequence.active &&
-    session.balance >= config.combo.minBalance
-  const heatMax = config.combo.heatRequired
+  const canStartOrPlay =
+    !busy && !spinning && session.balance >= config.limits.minBalanceToPlay
 
   const symbolLabel = (symbol: string) => {
     if (symbol === 'CROWN') return t('game.symbol.crown')
-    if (symbol === 'ROCK') return t('game.symbol.coin')
     return symbolMap[symbol]?.label ?? symbol
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
-      {/* Panneau de contrôle */}
-      <div className="order-2 flex flex-col gap-4 lg:order-1">
-        {/* Solde de jeu */}
-        <div className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
-          <p className="text-[11px] text-secondary">{t('game.balance.label')}</p>
-          <p
-            className={`mt-0.5 text-[21px] font-semibold tracking-[-0.02em] ${
-              session.balance < 0 ? 'text-negative' : 'text-primary'
-            }`}
-          >
+    <div className="mx-auto max-w-[790px] space-y-4">
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="rounded-[14px] border border-white/8 bg-ink-850 px-3 py-3 text-center sm:px-5 sm:py-4">
+          <p className="text-[10px] font-semibold tracking-[0.08em] text-muted uppercase sm:text-[11px]">{t('game.balance.label')}</p>
+          <p className={`mt-1 truncate text-[16px] font-bold text-primary sm:text-[22px] ${session.balance < 0 ? 'text-negative' : ''}`}>
             {formatUsdc(session.balance)}
           </p>
-
         </div>
-
-        {/* Séquence */}
-        <div className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
-          <div className="flex items-baseline justify-between">
-            <p className="text-[11px] text-secondary">{t('game.sequence.label')}</p>
-            <p className="text-[12px] font-semibold text-brand-light">
-              {sequence.active
-                ? t('game.sequence.done', {
-                    done: sequence.spinsDone,
-                    total: sequence.spinsTotal,
-                  })
-                : t('game.sequence.completed', { count: sequence.completed })}
-            </p>
+        <div className="rounded-[14px] border border-white/8 bg-ink-850 px-3 py-3 text-center sm:px-5 sm:py-4">
+          <p className="text-[10px] font-semibold tracking-[0.08em] text-muted uppercase sm:text-[11px]">{t('game.sequence.label')}</p>
+          <p className="mt-1 text-[16px] font-bold text-primary sm:text-[22px]">
+            {sequence.spinsDone}<span className="text-secondary"> / {sequence.spinsTotal || config.sequence.spins}</span>
+          </p>
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
+            <div className="h-full rounded-full bg-gradient-to-r from-brand to-brand-light transition-all duration-500" style={{ width: `${sequence.spinsTotal ? Math.min(100, Math.round((sequence.spinsDone / sequence.spinsTotal) * 100)) : 0}%` }} />
           </div>
-
-          {sequence.active ? (
-            <>
-              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-brand to-brand-light transition-all duration-500"
-                  style={{
-                    width: `${Math.round((sequence.spinsDone / sequence.spinsTotal) * 100)}%`,
-                  }}
-                />
-              </div>
-              <p className="mt-2.5 text-[11px] leading-4 text-muted">
-                {t('game.sequence.remaining', {
-                  count: sequence.spinsTotal - sequence.spinsDone,
-                })}{' '}
-                · {t('game.sequence.bonus', { amount: describeAmount(config.sequence.bonus, 'mises') })}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="mt-2.5 text-[11px] leading-4 text-muted">
-                {t('game.sequence.bonus', {
-                  amount: describeAmount(config.sequence.bonus, 'mises'),
-                })}
-              </p>
-              <button
-                onClick={() => {
-                  unlockAudio()
-                  playClick()
-                  void startSequence()
-                }}
-                disabled={busy}
-                className="mt-3 h-9 w-full rounded-[8px] bg-brand text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-60"
-              >
-                {t('game.sequence.start')}
-              </button>
-            </>
-          )}
         </div>
-
-        {/* Super combo */}
-        <div className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
-          <div className="flex items-baseline justify-between">
-            <p className="text-[11px] font-semibold tracking-[0.6px] text-amber-300 uppercase">
-              {t('game.combo.label')}
-            </p>
-            {session.comboCredits > 0 && (
-              <span className="rounded-[16px] bg-positive/15 px-2 py-0.5 text-[11px] font-semibold text-positive">
-                {t('game.combo.free', { count: session.comboCredits })}
-              </span>
-            )}
-          </div>
-
-          {/* Jauge de chaleur : des points, sans explication technique. */}
-          <div className="mt-3 flex gap-1.5">
-            {Array.from({ length: heatMax }).map((_, i) => (
-              <span
-                key={i}
-                className={`h-2 flex-1 rounded-full transition-all duration-300 ${
-                  i < session.heat
-                    ? 'bg-amber-400 shadow-[0_0_12px_rgba(245,166,35,0.7)]'
-                    : 'bg-white/10'
-                }`}
-              />
-            ))}
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            {config.combo.tiers.map((tier) => (
-              <TierButton
-                key={tier.id}
-                tier={tier}
-                ready={comboReady && !spinning}
-                credit={session.comboCredits > 0}
-                disabled={busy || spinning}
-                onPlay={() => void spin(tier.id)}
-                labels={{
-                  profit: t('game.combo.profit', { amount: describeAmount(tier.profit) }),
-                  freeStake: t('game.combo.freeStake'),
-                  stake: t('game.combo.stake', {
-                    amount: formatUsdc(
-                      resolveAmount(tier.stake, session.balance) + tier.extraStake,
-                    ),
-                  }),
-                  lowest: t('game.combo.lowest', {
-                    amount: formatUsdc(-tier.extraStake),
-                    gain: formatUsdc(resolveAmount(tier.profit, session.balance)),
-                  }),
-                }}
-              />
-            ))}
-          </div>
+        <div className="rounded-[14px] border border-white/8 bg-ink-850 px-3 py-3 text-center sm:px-5 sm:py-4">
+          <p className="text-[10px] font-semibold tracking-[0.08em] text-muted uppercase sm:text-[11px]">{t('game.profit.label')}</p>
+          <p className={`mt-1 truncate text-[16px] font-bold sm:text-[22px] ${sequenceProfit >= 0 ? 'text-positive' : 'text-negative'}`}>
+            {sequenceProfit > 0 ? '+' : ''}{formatUsdc(sequenceProfit)}
+          </p>
         </div>
       </div>
 
-      {/* Grille */}
-      <div className="order-1 lg:order-2">
+      <div>
         <div
-          className={`relative overflow-hidden rounded-[20px] border border-white/8 bg-gradient-to-b from-ink-800 to-ink-950 p-5 sm:p-7 ${
+          className={`relative overflow-hidden rounded-[20px] border border-amber-500/25 bg-[linear-gradient(180deg,#1b090b_0%,#10070a_45%,#070910_100%)] p-4 shadow-[0_24px_70px_-30px_rgba(244,94,37,0.35)] sm:p-7 ${
             combo?.phase === 'reveal' ? 'animate-cl-shake' : ''
           }`}
         >
-          <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[520px] -translate-x-1/2 rounded-full bg-amber-500/12 blur-[90px]" />
+          <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[520px] -translate-x-1/2 rounded-full bg-amber-500/15 blur-[90px]" />
 
           <div className="relative flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-primary">
+              <h2 className="text-[20px] leading-[26px] font-semibold tracking-[-0.02em] text-primary">
                 {t('game.title')}
-              </h3>
+              </h2>
               <p className="mt-0.5 text-[12px] text-secondary">{t('game.tagline')}</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-[16px] border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-secondary">
                 18+
               </span>
+              <button
+                onClick={() => onRulesClick?.()}
+                aria-label={t('game.rules.button')}
+                title={t('game.rules.button')}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-secondary transition-colors hover:border-brand/50 hover:text-primary"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.4M12 17.2h.01" strokeLinecap="round" />
+                </svg>
+              </button>
               <button
                 onClick={toggleSound}
                 aria-label={soundOn ? t('game.sound.off') : t('game.sound.on')}
@@ -917,16 +831,11 @@ export function HeatGame({
                   </svg>
                 )}
               </button>
-              {outcome?.creditUsed && (
-                <span className="rounded-[20px] bg-positive/20 px-3 py-1 text-[12px] font-semibold text-positive">
-                  {t('game.combo.freeBadge')}
-                </span>
-              )}
             </div>
           </div>
 
           {/* Grille 5 × 3 */}
-          <div className="relative mt-5 grid grid-cols-5 gap-2 sm:gap-3">
+          <div className="relative mt-5 grid grid-cols-5 gap-1.5 rounded-[14px] border border-amber-500/20 bg-black/50 p-1.5 sm:gap-2.5 sm:p-2.5">
             {grid.map((column, reel) => (
               <div
                 key={reel}
@@ -1023,15 +932,16 @@ export function HeatGame({
               onClick={() => {
                 unlockAudio()
                 playClick()
-                void spin()
+                if (sequence.active) void spin()
+                else void startSequence()
               }}
-              disabled={!canPlay}
-              className="h-14 w-full rounded-[12px] bg-gradient-to-r from-brand to-[#3AA9FF] text-[17px] font-semibold text-primary shadow-[0_12px_40px_-12px_rgba(17,153,250,0.8)] transition-opacity hover:opacity-90 disabled:opacity-40"
+              disabled={!canStartOrPlay}
+              className="h-14 w-full rounded-[12px] bg-gradient-to-b from-[#b8ff48] to-[#54b316] text-[17px] font-black tracking-[0.04em] text-[#111909] shadow-[0_10px_36px_-12px_rgba(128,228,41,0.72)] transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {spinning
                 ? t('game.spinning')
                 : sequence.active
-                  ? t('game.spin', { amount: formatUsdc(session.stake) })
+                  ? t('game.spin')
                   : t('game.startSequence')}
             </button>
           </div>
@@ -1063,92 +973,9 @@ export function HeatGame({
             )}
           </div>
 
-          {/* Pied : protections */}
-          <div className="relative mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/8 pt-4 text-[11px] text-muted">
-            <button
-              onClick={() => setSessionNotice(true)}
-              className="underline underline-offset-4 transition-colors hover:text-primary"
-            >
-              {t('game.session.reminder')}
-            </button>
-            {EXCLUSION_DURATIONS.map((duration) => (
-              <button
-                key={duration.id}
-                onClick={() => void exclude(duration.ms)}
-                disabled={busy}
-                className="underline underline-offset-4 transition-colors hover:text-primary disabled:opacity-50"
-              >
-                {t('game.exclude', { duration: t(`game.exclude.${duration.id}`) })}
-              </button>
-            ))}
-          </div>
         </div>
-
-        {sessionNotice && (
-          <div className="mt-4 flex items-start gap-3 rounded-[12px] border border-amber-400/30 bg-amber-400/10 p-4">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#F5A623"
-              strokeWidth="2"
-              className="mt-0.5 h-5 w-5 shrink-0"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 8v5m0 3h.01" strokeLinecap="round" />
-            </svg>
-            <div className="text-[13px] leading-[19px] text-secondary">
-              <p className="font-semibold text-primary">{t('game.session.reminderTitle')}</p>
-              <p className="mt-1">{t('game.session.reminderBody')}</p>
-              <button
-                onClick={() => setSessionNotice(false)}
-                className="mt-2 text-[12px] font-semibold text-brand-light underline underline-offset-4"
-              >
-                {t('game.session.understood')}
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
-  )
-}
-
-/* ── Bouton de palier ──────────────────────────────────────────── */
-
-function TierButton({
-  tier,
-  ready,
-  credit,
-  disabled,
-  onPlay,
-  labels,
-}: {
-  tier: ComboTier
-  ready: boolean
-  credit: boolean
-  disabled: boolean
-  onPlay: () => void
-  labels: { profit: string; freeStake: string; stake: string; lowest: string }
-}) {
-  const enabled = ready && !disabled
-
-  return (
-    <button
-      onClick={onPlay}
-      disabled={!enabled}
-      className={`rounded-[12px] border p-3 text-left transition-all ${
-        enabled
-          ? 'border-amber-400/50 bg-gradient-to-br from-amber-500/15 to-rose-600/10 hover:border-amber-400'
-          : 'border-white/8 bg-white/[0.02] opacity-60'
-      } disabled:cursor-not-allowed`}
-    >
-      <span className="block text-[13px] font-semibold text-primary">{tier.label}</span>
-      <span className="mt-1 block text-[11px] font-semibold text-amber-300">{labels.profit}</span>
-      <span className="mt-1 block text-[11px] leading-[15px] text-secondary">
-        {credit ? labels.freeStake : labels.stake}
-      </span>
-      <span className="mt-0.5 block text-[11px] leading-[15px] text-muted">{labels.lowest}</span>
-    </button>
   )
 }
 

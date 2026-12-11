@@ -1,5 +1,5 @@
 /**
- * Client du jeu « Cryptoloan Heat ».
+ * Client du jeu « Crypto Jackpot ».
  *
  * Toute la logique de jeu (tours, soldes, séquences, paliers de super combo)
  * est exécutée par le serveur : le front ne fait qu'afficher l'état reçu et
