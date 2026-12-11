@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 export function SignupPage() {
+  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
-  const [accountCreated, setAccountCreated] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -43,7 +43,7 @@ export function SignupPage() {
         throw new Error('Supabase demande encore une confirmation. Désactive le réglage « Confirm email » puis réessaie.')
       }
 
-      setAccountCreated(true)
+      navigate('/', { replace: true })
     } catch (signupError) {
       setError(signupError instanceof Error ? signupError.message : 'Inscription impossible. Réessaie.')
     } finally {
@@ -54,17 +54,7 @@ export function SignupPage() {
   return (
     <main className="min-h-[65vh] bg-ink-900 px-4 py-14 sm:py-20">
       <section className="mx-auto max-w-[500px] rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-9">
-        {accountCreated ? (
-          <>
-            <p className="text-[13px] font-semibold tracking-[0.6px] text-brand-light uppercase">Inscription terminée</p>
-            <h1 className="mt-3 text-[30px] leading-tight font-semibold tracking-[-0.03em] text-primary">Ton compte est créé</h1>
-            <p className="mt-4 text-[15px] leading-6 text-secondary">
-              Tu es connecté à Cryptoloan. Ton adresse e-mail et ton numéro sont enregistrés avec ton compte.
-            </p>
-            <Link to="/" className="mt-7 inline-flex h-10 items-center rounded-[10px] bg-brand px-5 text-[14px] font-semibold text-primary">Retour à l’accueil</Link>
-          </>
-        ) : (
-          <>
+        <>
             <p className="text-[13px] font-semibold tracking-[0.6px] text-brand-light uppercase">Créer un compte</p>
             <h1 className="mt-3 text-[30px] leading-tight font-semibold tracking-[-0.03em] text-primary">Rejoins Cryptoloan</h1>
             <p className="mt-3 text-[14px] leading-5 text-secondary">Ton compte est créé immédiatement. Le téléphone sert à te contacter, sans code SMS.</p>
@@ -96,8 +86,11 @@ export function SignupPage() {
                 </button>
               </form>
             )}
-          </>
-        )}
+            <p className="mt-5 text-center text-[13px] text-secondary">
+              Tu as déjà un compte ?{' '}
+              <Link to="/connexion" className="font-semibold text-brand-light hover:underline">Log in</Link>
+            </p>
+        </>
       </section>
     </main>
   )
