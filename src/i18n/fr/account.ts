@@ -1,0 +1,171 @@
+/** account — fr */
+export const account: Record<string, string> = {
+  /* Champs du compte */
+  'account.field.email': 'Adresse email',
+  'account.field.phone': 'Numéro de téléphone',
+  'account.field.password': 'Mot de passe',
+  'account.field.emailPlaceholder': 'name@example.com',
+  'account.field.createdAt': 'Compte créé le',
+
+  /* Page « Mon compte » */
+  'account.title': 'Mon compte',
+  'account.loading': 'Chargement de votre compte…',
+  'account.signedOut.title': 'Vous n\'êtes pas connecté',
+  'account.signedOut.subtitle':
+    'Connectez-vous pour consulter vos demandes de prêt et les informations de votre compte.',
+  'account.signedIn.title': 'Connecté',
+  'account.email.confirmed': 'Confirmée',
+  'account.email.pending': 'Confirmation en attente',
+
+  /* Actions communes */
+  'account.action.login': 'Connexion',
+  'account.action.createAccount': 'Créer un compte',
+  'account.action.signOut': 'Déconnexion',
+
+  /* Demandes de prêt */
+  'account.applications.title': 'Mes demandes de prêt',
+  'account.applications.newRequest': 'Nouvelle demande',
+  'account.applications.empty':
+    'Aucune demande pour le moment. Vous pouvez en envoyer une à tout moment.',
+  'account.application.term': 'sur {months} mois',
+  'account.application.summary':
+    'APR {apr} % · mensualité {monthly} · envoyée le {date}',
+  'account.application.collateral': 'Garantie : {units} {symbol} ({value})',
+
+  /* Ligne « Prêt » */
+  'account.loan.title': 'Facilité de prêt',
+  'account.loan.creditedAndFrozen': 'crédité et gelé',
+  'account.loan.summary': 'Mensualité {monthly} · APR {apr} %',
+  'account.loan.collateralDeposited': 'garantie de {value} déposée',
+  'account.loan.collateralPending': 'garantie restant à déposer',
+
+  /* Sécurité */
+  'account.security.title': 'Sécurité',
+  'account.security.hint': 'Choisissez un nouveau mot de passe d\'au moins 8 caractères.',
+  'account.password.label': 'Nouveau mot de passe',
+  'account.password.placeholder': 'Au moins 8 caractères',
+  'account.password.submit': 'Modifier le mot de passe',
+  'account.password.updating': 'Mise à jour…',
+  'account.password.updated': 'Mot de passe mis à jour.',
+
+  /* Connexion */
+  'account.login.eyebrow': 'Bienvenue',
+  'account.login.title': 'Connexion',
+  'account.login.submit': 'Se connecter',
+  'account.login.busy': 'Connexion en cours…',
+  'account.login.unavailable':
+    'La connexion est indisponible : la configuration publique de Supabase est absente de ce déploiement.',
+  'account.login.notConfigured':
+    'La connexion n\'est pas encore configurée. Réessayez plus tard.',
+  'account.login.noAccount': 'Pas encore de compte ?',
+
+  /* Inscription */
+  'account.signup.eyebrow': 'Créer un compte',
+  'account.signup.title': 'Rejoignez Cryptoloan',
+  'account.signup.subtitle':
+    'Votre compte est créé immédiatement. Le numéro de téléphone nous permet de vous joindre, sans code SMS.',
+  'account.signup.unavailable':
+    'L\'inscription est indisponible : la configuration publique de Supabase est absente de ce déploiement.',
+  'account.signup.notConfigured':
+    'L\'inscription n\'est pas encore configurée. Réessayez plus tard.',
+  'account.signup.submit': 'Créer mon compte',
+  'account.signup.busy': 'Création de votre compte…',
+  'account.signup.hasAccount': 'Vous avez déjà un compte ?',
+
+  /* États d'une demande (vue client) */
+  'account.status.submitted': 'En attente de décision',
+  'account.status.needsDocuments': 'Documents requis',
+  'account.status.approved': 'Approuvé',
+  'account.status.rejected': 'Refusé',
+
+  /* Erreurs d'authentification et de saisie */
+  'account.error.passwordTooShort':
+    'Le mot de passe doit comporter au moins 8 caractères.',
+  'account.error.passwordChangeFailed': 'Impossible de modifier le mot de passe.',
+  'account.error.applicationsUnavailable': 'Les demandes de prêt sont indisponibles.',
+  'account.error.loginFailed': 'Connexion impossible. Vérifiez vos informations.',
+  'account.error.signupFailed': 'Inscription impossible. Réessayez.',
+  'account.error.invalidPhone':
+    'Saisissez un numéro international valide avec son indicatif pays, par exemple +2250123456789.',
+  'account.error.confirmationRequired':
+    'Supabase demande toujours la confirmation de l\'email. Désactivez le paramètre « Confirm email » et réessayez.',
+  'account.error.invalidCredentials': 'Adresse email ou mot de passe incorrect.',
+  'account.error.emailNotConfirmed':
+    'Votre adresse email n\'est pas encore confirmée. Consultez votre boîte de réception.',
+  'account.error.alreadyRegistered':
+    'Un compte existe déjà avec cette adresse email. Connectez-vous.',
+  'account.error.invalidEmail': 'Adresse email invalide.',
+  'account.error.tooManyAttempts':
+    'Trop de tentatives. Réessayez dans quelques minutes.',
+  'account.error.network':
+    'Impossible de joindre le service d\'authentification. Vérifiez votre connexion Internet.',
+  'account.error.phoneAlreadyUsed':
+    'Ce numéro de téléphone est déjà associé à un autre compte.',
+  'account.error.passwordUnchanged':
+    'Le nouveau mot de passe doit être différent de l\'ancien.',
+
+  /* Back-office */
+  'account.admin.eyebrow': 'Administration',
+  'account.admin.title': 'Demandes de prêt',
+  'account.admin.key.label': 'Clé d\'administration',
+  'account.admin.error.load': 'Chargement impossible.',
+  'account.admin.error.action': 'Impossible de terminer l\'action.',
+  'account.admin.notice.approved':
+    'Prêt approuvé : le montant est crédité mais gelé sur le compte du client.',
+  'account.admin.notice.rejected': 'Prêt refusé.',
+  'account.admin.notice.documentRequested':
+    'Document demandé : le client a été informé.',
+  'account.admin.notice.requestHandled': 'Demande traitée.',
+  'account.admin.notice.requestRejected': 'Demande refusée.',
+
+  /* Comptes inscrits */
+  'account.admin.users.title': 'Comptes enregistrés ({count})',
+  'account.admin.users.hint':
+    'Les nouvelles inscriptions apparaissent ici dès leur création.',
+  'account.admin.users.empty': 'Aucun compte enregistré pour le moment.',
+  'account.admin.users.noEmail': 'Aucun email disponible',
+  'account.admin.users.phone': 'Téléphone : {phone}',
+  'account.admin.users.createdBadge': 'Compte créé',
+  'account.admin.users.signedUp': 'Inscrit le : {date}',
+  'account.admin.users.lastLogin': 'Dernière connexion : {date}',
+  'account.admin.users.never': 'jamais',
+
+  /* Demandes de prêt (back-office) */
+  'account.admin.applications.title': 'Demandes de prêt ({count})',
+  'account.admin.applications.empty': 'Aucune demande pour le moment.',
+  'account.admin.application.heading': '{amount} sur {months} mois · {symbol}',
+  'account.admin.application.purpose': 'Objet : {purpose}',
+  'account.admin.field.apr': 'APR',
+  'account.admin.field.monthly': 'Mensualité',
+  'account.admin.field.collateralRequired': 'Garantie requise',
+  'account.admin.field.frozen': 'Montant gelé',
+  'account.admin.field.collateralDeposited': 'Garantie déposée',
+  'account.admin.field.session': 'Session',
+  'account.admin.status.submitted': 'En cours d\'examen',
+  'account.admin.status.needsDocuments': 'Documents demandés',
+  'account.admin.status.approved': 'Approuvé',
+  'account.admin.status.rejected': 'Refusé',
+
+  /* Pièces et notes */
+  'account.admin.document.pending': 'En attente',
+  'account.admin.document.defaultLabel': 'Document supplémentaire',
+  'account.admin.document.placeholder':
+    'Nom du document demandé (par ex. justificatif de domicile)',
+  'account.admin.note.label': 'Note au client (visible dans son dossier)',
+  'account.admin.note.placeholder': 'Motif, montant exact, détails…',
+
+  /* Actions du back-office */
+  'account.admin.action.approve': 'Approuver',
+  'account.admin.action.reject': 'Refuser',
+  'account.admin.action.requestDocument': 'Demander un document',
+  'account.admin.action.download': 'Télécharger',
+  'account.admin.action.process': 'Traiter',
+
+  /* Dépôts et retraits en attente */
+  'account.admin.requests.title': 'Dépôts et retraits en attente ({count})',
+  'account.admin.requests.empty': 'Aucune demande en attente.',
+  'account.admin.request.deposit': 'Dépôt',
+  'account.admin.request.withdrawal': 'Retrait',
+  'account.admin.request.loanPayout': '(versement de prêt)',
+  'account.admin.request.destination': 'Destination : {address} · session {session}',
+}

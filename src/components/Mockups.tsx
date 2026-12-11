@@ -1,3 +1,5 @@
+import { useT } from '../i18n'
+
 /* ------------------------------------------------------------------ */
 /*  Sparkline                                                          */
 /* ------------------------------------------------------------------ */
@@ -57,6 +59,8 @@ export function Sparkline({
 /* ------------------------------------------------------------------ */
 
 export function PhoneMockup({ className = '' }: { className?: string }) {
+  const t = useT()
+
   return (
     <div
       className={`relative w-[268px] shrink-0 rounded-[38px] border border-white/15 bg-ink-950 p-[9px] shadow-[0_40px_90px_-30px_rgba(0,0,0,0.85)] ${className}`}
@@ -75,32 +79,32 @@ export function PhoneMockup({ className = '' }: { className?: string }) {
         </div>
 
         <div className="px-5 pt-8">
-          <p className="text-[12px] text-secondary">Demande de prêt · exemple</p>
+          <p className="text-[12px] text-secondary">{t('home.mockup.phone.request')}</p>
           <p className="mt-2 text-[26px] leading-[30px] font-semibold tracking-[-0.4px] text-primary">
             20 000 <span className="text-[15px] font-medium text-secondary">USDC</span>
           </p>
-          <p className="mt-1 text-[12px] text-secondary">Montant indicatif · 12 mois</p>
+          <p className="mt-1 text-[12px] text-secondary">{t('home.mockup.phone.amount')}</p>
         </div>
         <div className="mx-5 mt-5 rounded-[14px] border border-white/8 bg-ink-800 p-4">
           <div className="flex items-center justify-between text-[12px]">
-            <span className="text-secondary">Garantie choisie</span>
+            <span className="text-secondary">{t('home.mockup.phone.collateral')}</span>
             <span className="font-semibold text-primary">Bitcoin · BTC</span>
           </div>
           <div className="mt-3 flex items-center justify-between text-[12px]">
-            <span className="text-secondary">APR estimé</span>
-            <span className="font-semibold text-primary">Selon durée et actif</span>
+            <span className="text-secondary">{t('home.mockup.phone.apr')}</span>
+            <span className="font-semibold text-primary">{t('home.mockup.phone.aprValue')}</span>
           </div>
           <div className="mt-3 flex items-center justify-between text-[12px]">
-            <span className="text-secondary">Garantie requise</span>
-            <span className="font-semibold text-primary">Confirmée après examen</span>
+            <span className="text-secondary">{t('home.mockup.phone.required')}</span>
+            <span className="font-semibold text-primary">{t('home.mockup.phone.requiredValue')}</span>
           </div>
         </div>
         <div className="mx-5 mt-4 rounded-[12px] border border-brand/20 bg-brand/10 p-3">
-          <p className="text-[12px] font-semibold text-primary">Risque à prendre en compte</p>
-          <p className="mt-1 text-[11px] leading-4 text-secondary">La valeur du collatéral peut varier et entraîner une liquidation.</p>
+          <p className="text-[12px] font-semibold text-primary">{t('home.mockup.phone.risk')}</p>
+          <p className="mt-1 text-[11px] leading-4 text-secondary">{t('home.mockup.phone.riskText')}</p>
         </div>
         <div className="mx-5 mt-4 rounded-[10px] bg-brand px-4 py-2.5 text-center text-[12px] font-semibold text-white">
-          Préparer une demande
+          {t('home.mockup.phone.cta')}
         </div>
       </div>
     </div>
@@ -112,6 +116,8 @@ export function PhoneMockup({ className = '' }: { className?: string }) {
 /* ------------------------------------------------------------------ */
 
 export function LaptopMockup() {
+  const t = useT()
+
   return (
     <div className="relative mx-auto w-full max-w-[860px]">
       {/* screen */}
@@ -124,20 +130,20 @@ export function LaptopMockup() {
               <span className="text-[11px] font-semibold text-primary">Cryptoloan</span>
             </span>
             <span className="hidden gap-3 text-[11px] text-secondary sm:flex">
-              <span>Demande</span>
-              <span>Garantie</span>
-              <span>Demandes</span>
-              <span>FAQ</span>
+              <span>{t('home.mockup.laptop.nav.request')}</span>
+              <span>{t('home.mockup.laptop.nav.collateral')}</span>
+              <span>{t('home.mockup.laptop.nav.requests')}</span>
+              <span>{t('home.mockup.laptop.nav.faq')}</span>
             </span>
             <span className="ml-auto flex items-center gap-2">
               <span className="hidden h-[22px] w-[90px] items-center rounded-full border border-white/10 px-2 text-[10px] text-muted sm:flex">
-                Rechercher
+                {t('home.mockup.laptop.search')}
               </span>
               <span className="rounded-full bg-brand/90 px-2.5 py-1 text-[10px] font-semibold text-white">
-                Demander
+                {t('home.mockup.laptop.apply')}
               </span>
               <span className="rounded-full bg-white/8 px-2.5 py-1 text-[10px] font-medium text-secondary">
-                Prêt crypto
+                {t('home.mockup.laptop.product')}
               </span>
               <span className="h-[22px] w-[22px] rounded-full bg-brand" />
             </span>
@@ -146,33 +152,49 @@ export function LaptopMockup() {
           {/* dashboard body */}
           <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
             <div>
-              <p className="text-[11px] text-secondary">Montant demandé</p>
+              <p className="text-[11px] text-secondary">{t('home.mockup.laptop.amount')}</p>
               <p className="mt-1 text-[24px] font-semibold tracking-[-0.4px] text-primary">
                 20 000 <span className="text-[13px] font-medium text-secondary">USDC</span>
               </p>
-              <p className="mt-0.5 text-[11px] text-secondary">Durée choisie : 12 mois</p>
+              <p className="mt-0.5 text-[11px] text-secondary">{t('home.mockup.laptop.term')}</p>
               <div className="mt-3 flex gap-1.5">
                 <span className="rounded-[6px] bg-brand px-2.5 py-1 text-[10px] font-semibold text-white">
-                  Demande
+                  {t('home.mockup.laptop.badgeRequest')}
                 </span>
                 <span className="rounded-[6px] bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-primary">
-                  En examen
+                  {t('home.mockup.laptop.badgeReview')}
                 </span>
               </div>
             </div>
 
             <div className="rounded-[10px] border border-white/6 bg-ink-900 p-4">
-              <p className="text-[12px] font-semibold text-primary">Aperçu de la demande</p>
+              <p className="text-[12px] font-semibold text-primary">{t('home.mockup.laptop.overview')}</p>
               <div className="mt-4 grid grid-cols-2 gap-3">
-                {[
-                  ['Actif de garantie', 'BTC'],
-                  ['Durée', '12 mois'],
-                  ['Mensualité estimée', 'Calculée selon l’APR'],
-                  ['Seuil de liquidation', 'Afficher avant demande'],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-[8px] bg-ink-850 p-3">
-                    <p className="text-[10px] text-secondary">{label}</p>
-                    <p className="mt-1 text-[12px] font-semibold text-primary">{value}</p>
+                {(
+                  [
+                    {
+                      labelKey: 'home.mockup.laptop.row.collateralAsset',
+                      value: 'BTC',
+                    },
+                    {
+                      labelKey: 'home.mockup.laptop.row.term',
+                      valueKey: 'home.mockup.laptop.row.termValue',
+                    },
+                    {
+                      labelKey: 'home.mockup.laptop.row.monthly',
+                      valueKey: 'home.mockup.laptop.row.monthlyValue',
+                    },
+                    {
+                      labelKey: 'home.mockup.laptop.row.liquidation',
+                      valueKey: 'home.mockup.laptop.row.liquidationValue',
+                    },
+                  ] as { labelKey: string; value?: string; valueKey?: string }[]
+                ).map((row) => (
+                  <div key={row.labelKey} className="rounded-[8px] bg-ink-850 p-3">
+                    <p className="text-[10px] text-secondary">{t(row.labelKey)}</p>
+                    <p className="mt-1 text-[12px] font-semibold text-primary">
+                      {row.valueKey ? t(row.valueKey) : row.value}
+                    </p>
                   </div>
                 ))}
               </div>

@@ -5,12 +5,14 @@ import {
   type SupportChannel,
   type SupportMessage,
 } from '../../lib/game-api'
+import { useT } from '../../i18n'
 
 /**
  * Dock de support : bouton flottant, canaux de contact (WhatsApp, Telegram,
  * e-mail, Signal) et messagerie en direct avec le service client.
  */
 export function SupportDock({ channels }: { channels: SupportChannel[] }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<SupportMessage[]>([])
   const [text, setText] = useState('')
@@ -43,7 +45,7 @@ export function SupportDock({ channels }: { channels: SupportChannel[] }) {
       setMessages(list)
       setText('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Message non envoyé.')
+      setError(e instanceof Error ? e.message : t('game.support.dock.sendError'))
     } finally {
       setBusy(false)
     }
@@ -56,12 +58,12 @@ export function SupportDock({ channels }: { channels: SupportChannel[] }) {
         <div className="fixed right-4 bottom-24 z-50 flex max-h-[70vh] w-[min(360px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[16px] border border-white/10 bg-ink-900 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)]">
           <div className="flex items-center justify-between border-b border-white/8 px-4 py-3">
             <div>
-              <p className="text-[13px] font-semibold text-primary">Service client</p>
-              <p className="text-[11px] text-muted">Réponse en direct pendant nos horaires</p>
+              <p className="text-[13px] font-semibold text-primary">{t('game.support.dock.title')}</p>
+              <p className="text-[11px] text-muted">{t('game.support.dock.reply')}</p>
             </div>
             <button
               onClick={() => setOpen(false)}
-              aria-label="Fermer"
+              aria-label={t('game.support.dock.close')}
               className="flex h-8 w-8 items-center justify-center rounded-full text-secondary transition-colors hover:bg-white/10 hover:text-primary"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
@@ -89,9 +91,7 @@ export function SupportDock({ channels }: { channels: SupportChannel[] }) {
           {/* Fil de discussion */}
           <div className="flex-1 space-y-2 overflow-y-auto p-3">
             {messages.length === 0 && (
-              <p className="text-[12px] leading-4 text-muted">
-                Aucun message pour le moment. Écrivez-nous, nous répondons dans la messagerie.
-              </p>
+              <p className="text-[12px] leading-4 text-muted">{t('game.support.dock.empty')}</p>
             )}
             {messages.map((m) => (
               <div
@@ -117,7 +117,7 @@ export function SupportDock({ channels }: { channels: SupportChannel[] }) {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void send()
                 }}
-                placeholder="Votre message…"
+                placeholder={t('game.support.dock.placeholder')}
                 className="h-10 flex-1 rounded-[10px] border border-white/10 bg-white/[0.03] px-3 text-[13px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none"
               />
               <button
@@ -125,7 +125,7 @@ export function SupportDock({ channels }: { channels: SupportChannel[] }) {
                 disabled={busy || !text.trim()}
                 className="h-10 shrink-0 rounded-[10px] bg-brand px-4 text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50"
               >
-                Envoyer
+                {t('game.support.dock.send')}
               </button>
             </div>
           </div>
@@ -135,7 +135,7 @@ export function SupportDock({ channels }: { channels: SupportChannel[] }) {
       {/* Bouton flottant */}
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label="Service client"
+        aria-label={t('game.support.dock.title')}
         className="fixed right-4 bottom-4 z-50 flex h-13 w-13 items-center justify-center rounded-full bg-brand text-primary shadow-[0_12px_32px_-8px_rgba(17,153,250,0.85)] transition-transform hover:scale-105"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-6 w-6">

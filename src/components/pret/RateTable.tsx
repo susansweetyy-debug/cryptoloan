@@ -1,33 +1,42 @@
 import { COLLATERALS, LOAN_LIMITS } from '../../data/loan'
 import { aprFor, dynamicLtv } from '../../lib/loan'
 import { formatUsdc, formatPercent } from '../../lib/format'
+import { useT } from '../../i18n'
+
+const COLUMNS = [
+  'loan.rates.column.collateral',
+  'loan.rates.column.price',
+  'loan.rates.column.ltvMax',
+  'loan.rates.column.threshold',
+  'loan.rates.column.apr12',
+  'loan.rates.column.apr36',
+]
 
 export function RateTable() {
+  const t = useT()
+
   return (
     <section id="taux" className="bg-ink-900 pb-16 sm:pb-20 lg:pb-24">
       <div className="container-content">
         <h2 className="text-balance max-w-[640px] text-[28px] leading-[1.18] font-semibold tracking-[-0.03em] text-primary sm:text-[38px]">
-          Grille de taux et de garantie
+          {t('loan.rates.title')}
         </h2>
         <p className="mt-4 max-w-[620px] text-[16px] leading-[24px] text-secondary">
-          Le taux dépend de la durée et du collatéral. Le ratio de garantie maximal baisse quand
-          l&apos;actif est plus volatil.
+          {t('loan.rates.intro')}
         </p>
 
         <div className="mt-8 overflow-x-auto rounded-[16px] border border-white/8">
           <table className="w-full min-w-[720px] border-collapse text-left">
             <thead>
               <tr className="bg-ink-800">
-                {['Collatéral', 'Prix indicatif', 'LTV max', 'Seuil', 'APR 12 mois', 'APR 36 mois'].map(
-                  (h) => (
-                    <th
-                      key={h}
-                      className="px-5 py-4 text-[12px] font-semibold tracking-[0.4px] text-secondary uppercase"
-                    >
-                      {h}
-                    </th>
-                  ),
-                )}
+                {COLUMNS.map((headerKey) => (
+                  <th
+                    key={headerKey}
+                    className="px-5 py-4 text-[12px] font-semibold tracking-[0.4px] text-secondary uppercase"
+                  >
+                    {t(headerKey)}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -68,9 +77,12 @@ export function RateTable() {
         </div>
 
         <p className="mt-4 text-[12px] leading-5 text-muted">
-          Montants de {formatUsdc(LOAN_LIMITS.minAmountUsdc)} à{' '}
-          {formatUsdc(LOAN_LIMITS.maxAmountUsdc)}, durées de {LOAN_LIMITS.minMonths} à{' '}
-          {LOAN_LIMITS.maxMonths} mois. Les prix sont indicatifs et le risque de liquidation varie avec le marché. Le taux affiché est nominal, hors frais de réseau estimés.
+          {t('loan.rates.footnote', {
+            min: formatUsdc(LOAN_LIMITS.minAmountUsdc),
+            max: formatUsdc(LOAN_LIMITS.maxAmountUsdc),
+            minMonths: LOAN_LIMITS.minMonths,
+            maxMonths: LOAN_LIMITS.maxMonths,
+          })}
         </p>
       </div>
     </section>

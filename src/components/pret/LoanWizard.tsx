@@ -3,6 +3,7 @@ import { COLLATERALS, LOAN_LIMITS } from '../../data/loan'
 import { computeQuote } from '../../lib/loan'
 import { formatPercent, formatUsdc, formatUnits } from '../../lib/format'
 import { submitLoanApplication } from '../../lib/loan-api'
+import { useT } from '../../i18n'
 
 /**
  * Formulaire de demande de prêt, en étapes.
@@ -13,7 +14,13 @@ import { submitLoanApplication } from '../../lib/loan-api'
  * renvoie les montants affichés.
  */
 
-const STEPS = ['Montant', 'Durée', 'Collatéral', 'Objet', 'Récapitulatif'] as const
+const STEP_KEYS = [
+  'loan.wizard.step.amount',
+  'loan.wizard.step.duration',
+  'loan.wizard.step.collateral',
+  'loan.wizard.step.purpose',
+  'loan.wizard.step.summary',
+] as const
 
 export function LoanWizard({
   onSubmitted,
@@ -30,6 +37,8 @@ export function LoanWizard({
   const [ageConfirmed, setAgeConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const t = useT()
 
   const quote = useMemo(
     () => computeQuote({ amount, months, collateralSymbol: symbol }),
@@ -55,7 +64,7 @@ export function LoanWizard({
       setStep(0)
       setPurpose('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Demande impossible.')
+      setError(e instanceof Error ? e.message : t('loan.wizard.error.submitFailed'))
     } finally {
       setBusy(false)
     }
@@ -67,16 +76,16 @@ export function LoanWizard({
   return (
     <div className="rounded-[16px] border border-white/8 bg-ink-850 p-6">
       <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-primary">
-        Demander un prêt
+        {t('loan.wizard.title')}
       </h2>
       <p className="mt-1.5 text-[13px] leading-5 text-secondary">
-        Cinq étapes, puis confirmation. L&apos;administration examine votre dossier et vous répond.
+        {t('loan.wizard.intro')}
       </p>
 
       {/* Progression */}
       <ol className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        {STEPS.map((label, index) => (
-          <li key={label} className="flex items-center gap-2">
+        {STEP_KEYS.map((labelKey, index) => (
+          <li key={labelKey} className="flex items-center gap-2">
             <span
               className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold ${
                 index === step
@@ -91,9 +100,9 @@ export function LoanWizard({
             <span
               className={`text-[12px] ${index === step ? 'font-semibold text-primary' : 'text-muted'}`}
             >
-              {label}
+              {t(labelKey)}
             </span>
-            {index < STEPS.length - 1 && (
+            {index < STEP_KEYS.length - 1 && (
               <span className="mx-1 h-px w-5 bg-white/10" aria-hidden="true" />
             )}
           </li>
@@ -105,7 +114,7 @@ export function LoanWizard({
           <div>
             <div className="flex items-baseline justify-between">
               <label className="text-[13px] font-medium text-secondary" htmlFor="loan-amount">
-                Montant emprunté
+                {t('loan.wizard.amount.label')}
               </label>
               <span className="text-[20px] font-semibold tracking-[-0.02em] text-primary">
                 {formatUsdc(amount)}
@@ -131,9 +140,11 @@ export function LoanWizard({
         {step === 1 && (
           <div>
             <div className="flex items-baseline justify-between">
-              <span className="text-[13px] font-medium text-secondary">Durée</span>
+              <span className="text-[13px] font-medium text-secondary">
+                {t('loan.field.duration')}
+              </span>
               <span className="text-[20px] font-semibold tracking-[-0.02em] text-primary">
-                {months} mois
+                {t('loan.wizard.duration.value', { months })}
               </span>
             </div>
             <div className="mt-3 grid grid-cols-4 gap-2">
@@ -154,7 +165,7 @@ export function LoanWizard({
             </div>
             <input
               type="range"
-              aria-label="Durée en mois"
+              aria-label={t('loan.wizard.duration.aria')}
               min={LOAN_LIMITS.minMonths}
               max={LOAN_LIMITS.maxMonths}
               step={1}
@@ -167,10 +178,11 @@ export function LoanWizard({
 
         {step === 2 && (
           <div>
-            <span className="text-[13px] font-medium text-secondary">Collatéral</span>
+            <span className="text-[13px] font-medium text-secondary">
+              {t('loan.field.collateral')}
+            </span>
             <p className="mt-1 text-[12px] leading-4 text-muted">
-              L&apos;actif que vous bloquez en garantie. Il reste votre propriété : il couvre le
-              risque du prêt et vous est restitué au remboursement.
+              {t('loan.wizard.collateral.hint')}
             </p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {COLLATERALS.map((c) => (
@@ -192,26 +204,26 @@ export function LoanWizard({
 
             <dl className="mt-4 grid gap-2 border-t border-white/8 pt-4 text-[12px] sm:grid-cols-2">
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">LTV maximal</dt>
+                <dt className="text-muted">{t('loan.field.ltvMax')}</dt>
                 <dd className="font-semibold text-secondary">{formatPercent(quote.ltvMax, 0)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Seuil de liquidation</dt>
+                <dt className="text-muted">{t('loan.field.liquidationThreshold')}</dt>
                 <dd className="font-semibold text-secondary">
                   {formatPercent(quote.liquidationLtv, 0)}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Garantie à déposer</dt>
+                <dt className="text-muted">{t('loan.wizard.field.collateralToDeposit')}</dt>
                 <dd className="font-semibold text-secondary">
                   {formatUsdc(quote.collateralValue)} ({formatUnits(quote.collateralUnits)}{' '}
                   {asset.symbol})
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Soit</dt>
+                <dt className="text-muted">{t('loan.wizard.field.equivalently')}</dt>
                 <dd className="font-semibold text-secondary">
-                  {formatPercent(guaranteePercent, 0)} du montant emprunté
+                  {t('loan.wizard.equivalently', { percent: formatPercent(guaranteePercent, 0) })}
                 </dd>
               </div>
             </dl>
@@ -221,55 +233,59 @@ export function LoanWizard({
         {step === 3 && (
           <div>
             <label className="text-[13px] font-medium text-secondary" htmlFor="loan-purpose">
-              Objet du prêt <span className="text-muted">(facultatif)</span>
+              {t('loan.wizard.purpose.label')}{' '}
+              <span className="text-muted">{t('loan.wizard.purpose.optional')}</span>
             </label>
             <textarea
               id="loan-purpose"
               rows={4}
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
-              placeholder="Consolidation de crédits, investissement, besoin de trésorerie…"
+              placeholder={t('loan.wizard.purpose.placeholder')}
               className="mt-2 w-full rounded-[10px] border border-white/10 bg-white/[0.03] px-3 py-2 text-[14px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none"
             />
             <p className="mt-2 text-[11px] text-muted">
-              Pas de justificatif de revenus : l&apos;instruction se fait sur votre dossier et votre
-              collatéral.
+              {t('loan.wizard.purpose.hint')}
             </p>
           </div>
         )}
 
         {step === 4 && (
           <div>
-            <h3 className="text-[15px] font-semibold text-primary">Récapitulatif</h3>
+            <h3 className="text-[15px] font-semibold text-primary">
+              {t('loan.wizard.summary.title')}
+            </h3>
             <dl className="mt-3 space-y-2 text-[13px]">
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Montant</dt>
+                <dt className="text-muted">{t('loan.field.amount')}</dt>
                 <dd className="font-semibold text-primary">{formatUsdc(quote.amount)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Durée</dt>
-                <dd className="font-semibold text-primary">{quote.months} mois</dd>
+                <dt className="text-muted">{t('loan.field.duration')}</dt>
+                <dd className="font-semibold text-primary">
+                  {t('loan.wizard.duration.value', { months: quote.months })}
+                </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">APR</dt>
+                <dt className="text-muted">{t('loan.field.apr')}</dt>
                 <dd className="font-semibold text-primary">{formatPercent(quote.apr)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Mensualité</dt>
+                <dt className="text-muted">{t('loan.field.monthlyPayment')}</dt>
                 <dd className="font-semibold text-primary">{formatUsdc(quote.monthly)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Coût total du crédit</dt>
+                <dt className="text-muted">{t('loan.field.totalCost')}</dt>
                 <dd className="font-semibold text-primary">{formatUsdc(quote.totalDue)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Collatéral</dt>
+                <dt className="text-muted">{t('loan.field.collateral')}</dt>
                 <dd className="font-semibold text-primary">
                   {quote.asset.symbol} · {formatUsdc(quote.collateralValue)}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Garantie exigée</dt>
+                <dt className="text-muted">{t('loan.field.collateralRequired')}</dt>
                 <dd className="font-semibold text-primary">
                   {formatUnits(quote.collateralUnits)} {quote.asset.symbol}
                 </dd>
@@ -277,8 +293,7 @@ export function LoanWizard({
             </dl>
 
             <p className="mt-4 rounded-[10px] border border-white/8 bg-white/[0.02] p-3 text-[12px] leading-4 text-muted">
-              L&apos;APR est l&apos;intérêt payé sur le capital emprunté. La garantie n&apos;est pas
-              un frais : c&apos;est votre collatéral, bloqué jusqu&apos;au remboursement.
+              {t('loan.wizard.summary.aprNote')}
             </p>
 
             <label className="mt-4 flex items-start gap-2 text-[12px] leading-4 text-secondary">
@@ -288,7 +303,7 @@ export function LoanWizard({
                 onChange={(e) => setAgeConfirmed(e.target.checked)}
                 className="mt-0.5 h-4 w-4 accent-brand"
               />
-              Je confirme avoir 18 ans ou plus, et avoir lu les conditions générales.
+              {t('loan.wizard.ageConfirmation')}
             </label>
           </div>
         )}
@@ -303,16 +318,16 @@ export function LoanWizard({
           disabled={step === 0 || busy}
           className="h-10 rounded-[10px] border border-white/12 px-5 text-[13px] font-semibold text-secondary transition-colors hover:text-primary disabled:opacity-40"
         >
-          Retour
+          {t('loan.wizard.action.back')}
         </button>
 
-        {step < STEPS.length - 1 ? (
+        {step < STEP_KEYS.length - 1 ? (
           <button
             type="button"
             onClick={() => setStep((s) => s + 1)}
             className={buttonClass}
           >
-            Suivant
+            {t('loan.wizard.action.next')}
           </button>
         ) : (
           <button
@@ -321,7 +336,7 @@ export function LoanWizard({
             disabled={busy || !ageConfirmed}
             className={buttonClass}
           >
-            {busy ? 'Envoi…' : 'Confirmer la demande'}
+            {busy ? t('loan.wizard.action.sending') : t('loan.wizard.action.confirm')}
           </button>
         )}
       </div>

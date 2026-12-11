@@ -1,6 +1,9 @@
 import { Button } from './ui/Button'
+import { useT } from '../i18n'
 
 export function LevelUp() {
+  const t = useT()
+
   return (
     <section id="levelup" className="bg-ink-900 pb-16 sm:pb-20 lg:pb-24">
       <div className="container-content">
@@ -10,21 +13,19 @@ export function LevelUp() {
           <div className="relative flex flex-col items-start gap-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-[560px]">
               <p className="text-[13px] font-semibold tracking-[0.6px] text-brand-light uppercase">
-                Level Up
+                {t('home.levelup.eyebrow')}
               </p>
               <h2 className="text-balance mt-3 text-[28px] leading-[1.18] font-semibold tracking-[-0.03em] text-primary sm:text-[38px]">
-                Abonnez-vous pour profiter de transactions sans frais et d&apos;avantages
-                exclusifs
+                {t('home.levelup.title')}
               </h2>
               <p className="mt-4 text-[16px] leading-[24px] text-secondary">
-                Un niveau supérieur de récompenses, de rendement et de services, dès le premier
-                mois.
+                {t('home.levelup.subtitle')}
               </p>
             </div>
 
             <div className="shrink-0">
               <Button href="#levelup" size="lg">
-                À partir de 3,99 USDT/mois
+                {t('home.levelup.cta')}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
                   <path d="M5 12h14m0 0-6-6m6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>

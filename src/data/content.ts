@@ -1,20 +1,20 @@
 export type NavChild = {
-  label: string
+  labelKey: string
   href: string
-  description?: string
+  descriptionKey?: string
 }
 
 export type NavColumn = {
-  heading?: string
+  headingKey?: string
   icon?: 'app' | 'onchain' | 'pay' | 'cronos'
-  title?: string
-  subtitle?: string
-  cta?: { label: string; href: string }
+  titleKey?: string
+  subtitleKey?: string
+  cta?: { labelKey: string; href: string }
   links?: NavChild[]
 }
 
 export type NavItem = {
-  label: string
+  labelKey: string
   /** Lien direct pour les entrées sans méga-menu. */
   href?: string
   /** Colonnes du méga-menu. Absent pour un lien direct. */
@@ -23,152 +23,135 @@ export type NavItem = {
 
 export const nav: NavItem[] = [
   {
-    label: 'Découvrir',
+    labelKey: 'nav.discover',
     columns: [
       {
-        heading: 'Comprendre le prêt',
+        headingKey: 'nav.discover.heading',
         links: [
-          { label: 'Comment ça marche', href: '/pret#pretapes' },
-          { label: 'Taux et garantie', href: '/pret#taux' },
-          { label: 'Questions fréquentes', href: '/#faq' },
+          { labelKey: 'nav.discover.how', href: '/pret#pretapes' },
+          { labelKey: 'nav.discover.rates', href: '/pret#taux' },
+          { labelKey: 'nav.discover.faq', href: '/#faq' },
         ],
       },
       {
-        heading: 'Cryptoloan',
-        links: [
-          { label: 'Déposer une demande', href: '/pret/demande' },
-        ],
+        headingKey: 'nav.discover.brand',
+        links: [{ labelKey: 'nav.discover.apply', href: '/pret/demande' }],
       },
     ],
   },
-  { label: 'Prêt crypto', href: '/pret/demande' },
-  { label: 'Jeux', href: '/jeux' },
+  { labelKey: 'nav.loan', href: '/pret/demande' },
+  { labelKey: 'nav.games', href: '/jeux' },
 ]
 
 export type Faq = {
-  question: string
-  answer: string[]
+  questionKey: string
+  answerKeys: string[]
 }
 
 export const faqs: Faq[] = [
   {
-    question: 'Comment fonctionne un prêt adossé à des cryptos ?',
-    answer: [
-      'Vous déposez une demande en indiquant le montant souhaité, la durée et l’actif envisagé comme garantie. L’équipe examine votre dossier et vous communique les conditions applicables.',
-      'La garantie est immobilisée pour couvrir le prêt. Elle ne constitue pas un frais et reste soumise au risque de variation de valeur et de liquidation.',
-    ],
+    questionKey: 'home.faq.1.q',
+    answerKeys: ['home.faq.1.a1', 'home.faq.1.a2'],
   },
   {
-    question: 'Comment obtenir un prêt crypto chez Cryptoloan ?',
-    answer: [
-      'Remplissez les cinq étapes du formulaire : montant, durée, collatéral, objet facultatif et récapitulatif. Une confirmation de majorité est demandée.',
-      'L’équipe examine le dossier et peut l’approuver, le refuser ou demander des pièces complémentaires.',
-      'Après approbation, le montant du prêt est crédité mais reste bloqué. Vous devez ensuite déposer la garantie requise avant de pouvoir demander son retrait.',
-    ],
+    questionKey: 'home.faq.2.q',
+    answerKeys: ['home.faq.2.a1', 'home.faq.2.a2', 'home.faq.2.a3'],
   },
   {
-    question: 'Quels sont les taux et les frais ?',
-    answer: [
-      'Le taux varie selon l’actif de garantie et la durée. Les conditions applicables, les intérêts et les frais éventuels sont confirmés après examen du dossier.',
-    ],
+    questionKey: 'home.faq.3.q',
+    answerKeys: ['home.faq.3.a1'],
   },
   {
-    question: 'Que se passe-t-il si la valeur de la garantie baisse ?',
-    answer: [
-      'La valeur de la garantie peut varier. Si le seuil de liquidation applicable est atteint, la garantie peut être liquidée.',
-      'Les prix affichés sont indicatifs et une évolution rapide du marché peut modifier le risque réel.',
-    ],
+    questionKey: 'home.faq.4.q',
+    answerKeys: ['home.faq.4.a1', 'home.faq.4.a2'],
   },
   {
-    question: 'Quels actifs et montants puis-je demander ?',
-    answer: [
-      'Les actifs de garantie proposés sont BTC, ETH, SOL, CRO, USDC et USDT. Les demandes vont de 1 000 à 250 000 USDC sur 6 à 36 mois.',
-      'L’éligibilité et les conditions finales restent soumises à l’examen de la demande.',
-    ],
+    questionKey: 'home.faq.5.q',
+    answerKeys: ['home.faq.5.a1', 'home.faq.5.a2'],
   },
 ]
 
 export type ProductTile = {
-  title: string
-  description: string
-  cta: string
+  titleKey: string
+  descriptionKey: string
+  ctaKey: string
   art: 'baskets' | 'earn' | 'staking' | 'pay'
 }
 
 export const productTiles: ProductTile[] = [
   {
-    title: 'Paniers',
-    description: 'Diversifiez votre portefeuille rapidement et simplement',
-    cta: 'Explorez vos paniers',
+    titleKey: 'home.tile.baskets.title',
+    descriptionKey: 'home.tile.baskets.desc',
+    ctaKey: 'home.tile.baskets.cta',
     art: 'baskets',
   },
   {
-    title: 'Earn',
-    description: 'Faites travailler vos cryptos inactives et générez des récompenses',
-    cta: 'Commencez à gagner',
+    titleKey: 'home.tile.earn.title',
+    descriptionKey: 'home.tile.earn.desc',
+    ctaKey: 'home.tile.earn.cta',
     art: 'earn',
   },
   {
-    title: 'Bloquez vos actifs',
-    description: 'Recevez des récompenses en renforçant la sécurité de votre blockchain préférée',
-    cta: 'Bloquez maintenant',
+    titleKey: 'home.tile.staking.title',
+    descriptionKey: 'home.tile.staking.desc',
+    ctaKey: 'home.tile.staking.cta',
     art: 'staking',
   },
   {
-    title: 'Pay',
-    description: 'Payez en crypto dans plus de 300 000 commerces dans le monde',
-    cta: 'Découvrez Pay',
+    titleKey: 'home.tile.pay.title',
+    descriptionKey: 'home.tile.pay.desc',
+    ctaKey: 'home.tile.pay.cta',
     art: 'pay',
   },
 ]
 
 export type DiscoverTile = {
-  title: string
-  description: string
+  titleKey: string
+  descriptionKey: string
   art: 'learn' | 'security' | 'ai'
 }
 
 export const discoverTiles: DiscoverTile[] = [
   {
-    title: 'Apprendre',
-    description: 'Apprenez les bases et développez vos connaissances crypto',
+    titleKey: 'home.tile.learn.title',
+    descriptionKey: 'home.tile.learn.desc',
     art: 'learn',
   },
   {
-    title: 'Sécurité',
-    description: 'Garde auto-conservée, 2FA et transactions signées on-chain',
+    titleKey: 'home.tile.security.title',
+    descriptionKey: 'home.tile.security.desc',
     art: 'security',
   },
   {
-    title: 'Trading IA',
-    description: 'Exploitez l’analyse basée sur l’IA pour exécuter des trades plus intelligents et plus rapides',
+    titleKey: 'home.tile.ai.title',
+    descriptionKey: 'home.tile.ai.desc',
     art: 'ai',
   },
 ]
 
 export const trustStats = [
   {
-    value: '6 actifs',
-    label: 'acceptés comme garantie',
-    detail: 'BTC, ETH, SOL, CRO, USDC et USDT.',
+    valueKey: 'home.trust.1.value',
+    labelKey: 'home.trust.1.label',
+    detailKey: 'home.trust.1.detail',
     compact: false,
   },
   {
-    value: '1 000–250 000',
-    label: 'USDC par demande',
-    detail: 'Le montant demandé reste soumis à l’examen du dossier.',
+    valueKey: 'home.trust.2.value',
+    labelKey: 'home.trust.2.label',
+    detailKey: 'home.trust.2.detail',
     compact: false,
   },
   {
-    value: '6–36 mois',
-    label: 'durées proposées',
-    detail: 'Les durées proposées sont confirmées lors de l’examen de votre demande.',
+    valueKey: 'home.trust.3.value',
+    labelKey: 'home.trust.3.label',
+    detailKey: 'home.trust.3.detail',
     compact: false,
   },
   {
-    value: 'APR + garantie',
-    label: 'communiqués après examen',
-    detail: 'Les intérêts, la garantie requise et les conditions du prêt sont communiqués après examen.',
+    valueKey: 'home.trust.4.value',
+    labelKey: 'home.trust.4.label',
+    detailKey: 'home.trust.4.detail',
     compact: false,
   },
 ]

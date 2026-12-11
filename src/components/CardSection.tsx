@@ -1,7 +1,10 @@
 import { Button } from './ui/Button'
 import { CardVisual } from './Mockups'
+import { useT } from '../i18n'
 
 export function CardSection() {
+  const t = useT()
+
   return (
     <section id="carte" className="bg-ink-900 pb-16 sm:pb-20 lg:pb-24">
       <div className="container-content">
@@ -13,14 +16,14 @@ export function CardSection() {
           <div className="relative grid items-center gap-10 p-8 sm:p-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:p-16">
             <div>
               <h2 className="text-balance text-[28px] leading-[1.15] font-semibold tracking-[-0.03em] text-primary sm:text-[40px]">
-                Carte Cryptoloan
+                {t('home.card.title')}
               </h2>
               <p className="mt-4 max-w-[440px] text-[16px] leading-[24px] text-secondary sm:text-[18px]">
-                Obtenez jusqu&apos;à 5 % de récompenses CRO sur tous vos achats.
+                {t('home.card.subtitle')}
               </p>
               <div className="mt-8">
                 <Button href="#carte" size="lg" variant="outline">
-                  Choisissez votre carte
+                  {t('home.card.cta')}
                 </Button>
               </div>
             </div>

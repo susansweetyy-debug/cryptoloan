@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Sparkline } from './Mockups'
 import { trending, topMovers, type Coin } from '../data/market'
+import { useT } from '../i18n'
 
 const coinColors: Record<string, string> = {
   BTC: '#F7931A',
@@ -68,6 +69,7 @@ function CoinCard({ coin }: { coin: Coin }) {
 export function MarketRail() {
   const [tab, setTab] = useState<'trending' | 'movers'>('trending')
   const railRef = useRef<HTMLDivElement>(null)
+  const t = useT()
 
   const list = tab === 'trending' ? trending : topMovers
 
@@ -83,10 +85,10 @@ export function MarketRail() {
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <h2 className="text-balance max-w-[640px] text-[28px] leading-[1.2] font-semibold tracking-[-0.03em] text-primary sm:text-[38px]">
-              Suivez les cours des crypto-actifs en temps réel
+              {t('home.market.title')}
             </h2>
             <p className="mt-3 max-w-[560px] text-[15px] leading-[22px] text-secondary sm:text-[17px]">
-              Les fluctuations du marché et les tokens en tendance, mis à jour en continu.
+              {t('home.market.subtitle')}
             </p>
           </div>
 
@@ -94,7 +96,7 @@ export function MarketRail() {
             <button
               onClick={() => scrollBy(-1)}
               className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-secondary transition-colors hover:border-white/30 hover:text-primary"
-              aria-label="Faire défiler vers la gauche"
+              aria-label={t('home.market.scrollLeft')}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
                 <path d="m15 6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
@@ -103,7 +105,7 @@ export function MarketRail() {
             <button
               onClick={() => scrollBy(1)}
               className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-secondary transition-colors hover:border-white/30 hover:text-primary"
-              aria-label="Faire défiler vers la droite"
+              aria-label={t('home.market.scrollRight')}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
                 <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
@@ -116,20 +118,20 @@ export function MarketRail() {
         <div className="mt-8 flex gap-1.5">
           {(
             [
-              { id: 'trending', label: 'Tendances' },
-              { id: 'movers', label: 'Top mouvements' },
+              { id: 'trending', labelKey: 'home.market.tab.trending' },
+              { id: 'movers', labelKey: 'home.market.tab.movers' },
             ] as const
-          ).map((t) => (
+          ).map((tabItem) => (
             <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
+              key={tabItem.id}
+              onClick={() => setTab(tabItem.id)}
               className={`rounded-[24px] px-4 py-2 text-[14px] font-semibold transition-colors ${
-                tab === t.id
+                tab === tabItem.id
                   ? 'bg-brand text-primary'
                   : 'border border-white/10 text-secondary hover:text-primary'
               }`}
             >
-              {t.label}
+              {t(tabItem.labelKey)}
             </button>
           ))}
         </div>
@@ -148,7 +150,7 @@ export function MarketRail() {
           href="#marches"
           className="mt-8 inline-flex items-center gap-1.5 text-[15px] font-semibold text-brand-light transition-colors hover:text-primary"
         >
-          Voir les crypto-actifs en temps réel
+          {t('home.market.link')}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
             <path d="M5 12h14m0 0-6-6m6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

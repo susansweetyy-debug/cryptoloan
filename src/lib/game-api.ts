@@ -9,6 +9,8 @@
  * solde ou montant fixé par l'administration) et la renvoie dans l'état.
  */
 import { apiFetch } from './api'
+import { getLocale, getLocaleTag } from '../i18n/current'
+import type { Locale } from '../i18n/types'
 
 export type ComboTierId = 'mini' | 'minor' | 'major' | 'grand'
 
@@ -302,12 +304,31 @@ export function resolveAmount(amount: Amount, balance: number): number {
   return Math.max(0, balance) * amount.percent
 }
 
-/** Libellé court d'un montant : « 55 % du solde », « 5 % des mises » ou « 25 USDC ». */
+/** Libellé court d'un montant : « 55 % of the balance », « 5 % of the sequence bets » ou « 25 USDC ». */
 export function describeAmount(amount: Amount, reference: 'solde' | 'mises' = 'solde'): string {
   if (!amount) return '—'
   if (amount.mode === 'fixed') return `${amount.fixed} USDC`
   const pct = amount.percent * 100
   const rounded = Math.round(pct * 10) / 10
-  const label = reference === 'mises' ? 'des mises de la séquence' : 'du solde'
-  return `${String(rounded).replace('.', ',')} % ${label}`
+  const label =
+    reference === 'mises'
+      ? AMOUNT_REFERENCE_LABEL.mises[getLocale()]
+      : AMOUNT_REFERENCE_LABEL.solde[getLocale()]
+  return `${new Intl.NumberFormat(getLocaleTag()).format(rounded)} % ${label}`
+}
+
+/** Libellés du montant, dans les quatre langues du produit. */
+const AMOUNT_REFERENCE_LABEL: Record<'solde' | 'mises', Record<Locale, string>> = {
+  solde: {
+    en: 'of the balance',
+    fr: 'du solde',
+    es: 'del saldo',
+    de: 'des Guthabens',
+  },
+  mises: {
+    en: 'of the sequence bets',
+    fr: 'des mises de la séquence',
+    es: 'de las apuestas de la secuencia',
+    de: 'der Einsatzspiele der Sequenz',
+  },
 }

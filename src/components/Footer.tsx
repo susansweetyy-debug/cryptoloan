@@ -1,67 +1,71 @@
 import { useState } from 'react'
+import { useLocale, useT } from '../i18n'
+import { LOCALE_LABELS } from '../i18n/types'
 
 const groups = [
   {
-    title: 'Prêt',
+    titleKey: 'footer.group.loan',
     links: [
-      { label: 'Déposer une demande', href: '/pret/demande' },
-      { label: 'Taux et garantie', href: '/pret#taux' },
-      { label: 'Créer un compte', href: '/inscription' },
+      { labelKey: 'footer.link.apply', href: '/pret/demande' },
+      { labelKey: 'footer.link.rates', href: '/pret#taux' },
+      { labelKey: 'footer.link.create', href: '/inscription' },
     ],
   },
   {
-    title: 'Comprendre',
+    titleKey: 'footer.group.understand',
     links: [
-      { label: 'Comment ça marche', href: '/pret#pretapes' },
-      { label: 'Questions fréquentes', href: '/#faq' },
+      { labelKey: 'footer.link.how', href: '/pret#pretapes' },
+      { labelKey: 'footer.link.faq', href: '/#faq' },
     ],
   },
   {
-    title: 'Cryptoloan',
+    titleKey: 'footer.group.brand',
     links: [
-      { label: 'Accueil', href: '/' },
-      { label: 'Jeux', href: '/jeux' },
+      { labelKey: 'footer.link.home', href: '/' },
+      { labelKey: 'footer.link.games', href: '/jeux' },
     ],
   },
 ]
 
 export function Footer() {
   const [openGroups, setOpenGroups] = useState<string[]>([])
+  const t = useT()
+  const { locale } = useLocale()
 
   const toggle = (title: string) =>
     setOpenGroups((prev) =>
-      prev.includes(title) ? prev.filter((t) => t !== title) : [...prev, title],
+      prev.includes(title) ? prev.filter((other) => other !== title) : [...prev, title],
     )
 
   return (
     <footer className="bg-ink-900 pt-16 sm:pt-20">
       <div className="container-content">
         <div className="flex items-center gap-2 text-[14px] font-medium text-secondary">
-          <span>Français</span>
+          <span>{LOCALE_LABELS[locale]}</span>
           <span className="h-4 w-px bg-white/15" />
-          <span>USDC</span>
+          <span>{t('footer.unit')}</span>
         </div>
 
         <div className="mt-8 h-px w-full bg-white/8" />
 
         <div className="grid gap-x-6 gap-y-2 py-6 sm:grid-cols-2 sm:py-10 lg:grid-cols-3">
           {groups.map((group) => {
-            const isOpen = openGroups.includes(group.title)
+            const isOpen = openGroups.includes(group.titleKey)
             return (
-              <div key={group.title} className="border-b border-white/6 py-3 sm:border-0 sm:py-0">
+              <div key={group.titleKey} className="border-b border-white/6 py-3 sm:border-0 sm:py-0">
                 <button
-                  onClick={() => toggle(group.title)}
+                  onClick={() => toggle(group.titleKey)}
                   className="flex w-full items-center justify-between text-left lg:pointer-events-none"
                   aria-expanded={isOpen}
                 >
-                  <span className="text-[15px] font-semibold text-primary">{group.title}</span>
+                  <span className="text-[15px] font-semibold text-primary">{t(group.titleKey)}</span>
                   <span className={`text-secondary transition-transform lg:hidden ${isOpen ? 'rotate-45' : ''}`}>＋</span>
                 </button>
                 <ul className={`mt-4 space-y-2.5 lg:block ${isOpen ? 'max-lg:block' : 'max-lg:hidden'}`}>
                   {group.links.map((link) => (
-                    <li key={link.label}>
+                    <li key={link.labelKey}>
                       <a href={link.href} className="text-[14px] text-secondary transition-colors hover:text-primary">
-                        {link.label}
+                        {t(link.labelKey)}
                       </a>
                     </li>
                   ))}
@@ -72,14 +76,12 @@ export function Footer() {
         </div>
 
         <p className="text-[15px] font-semibold tracking-[-0.01em] text-secondary">
-          Vos cryptos en garantie. Votre prêt en toute clarté.
+          {t('footer.tagline')}
         </p>
 
         <div className="mt-8 border-t border-white/8 py-8">
-          <p className="text-[13px] leading-5 text-muted">© 2026 Cryptoloan. Tous droits réservés.</p>
-          <p className="mt-3 max-w-3xl text-[12px] leading-5 text-muted">
-            Un prêt comporte un risque de perte de la garantie si son seuil de liquidation est atteint. Toute demande est soumise à examen.
-          </p>
+          <p className="text-[13px] leading-5 text-muted">{t('footer.copyright')}</p>
+          <p className="mt-3 max-w-3xl text-[12px] leading-5 text-muted">{t('footer.disclaimer')}</p>
         </div>
       </div>
     </footer>

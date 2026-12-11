@@ -4,6 +4,7 @@ import {
   type LoanApplication,
 } from '../../lib/loan-api'
 import { formatPercent, formatUsdc, formatUnits } from '../../lib/format'
+import { useT } from '../../i18n'
 
 /**
  * Panneau « Mes demandes » : l'historique du client, ses notifications et
@@ -26,6 +27,8 @@ export function LoanRequests({
   const [error, setError] = useState<string | null>(null)
   const [uploading, setUploading] = useState<string | null>(null)
 
+  const t = useT()
+
   const upload = async (application: LoanApplication, slotId: string, file: File) => {
     setUploading(slotId)
     setError(null)
@@ -33,7 +36,7 @@ export function LoanRequests({
       await uploadLoanDocument(application.id, slotId, file)
       onChanged()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Téléversement impossible.')
+      setError(e instanceof Error ? e.message : t('loan.requests.error.uploadFailed'))
     } finally {
       setUploading(null)
     }
@@ -42,10 +45,9 @@ export function LoanRequests({
   if (applications.length === 0) {
     return (
       <div className="rounded-[16px] border border-white/8 bg-ink-850 p-6">
-        <h2 className="text-[16px] font-semibold text-primary">Mes demandes</h2>
+        <h2 className="text-[16px] font-semibold text-primary">{t('loan.requests.title')}</h2>
         <p className="mt-1.5 text-[13px] leading-5 text-muted">
-          Aucune demande pour le moment. Vos dossiers, notifications et pièces à déposer
-          apparaîtront ici.
+          {t('loan.requests.empty.body')}
         </p>
       </div>
     )
@@ -53,7 +55,7 @@ export function LoanRequests({
 
   return (
     <div className="space-y-4">
-      <h2 className="text-[16px] font-semibold text-primary">Mes demandes</h2>
+      <h2 className="text-[16px] font-semibold text-primary">{t('loan.requests.title')}</h2>
 
       {error && <p className="text-[13px] font-medium text-negative">{error}</p>}
 
@@ -68,31 +70,35 @@ export function LoanRequests({
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-[15px] font-semibold text-primary">
-                {formatUsdc(application.amount)} sur {application.months} mois
+                {t('loan.requests.amountOverTerm', {
+                  amount: formatUsdc(application.amount),
+                  months: application.months,
+                })}
               </h3>
               <span className="text-[12px] text-muted">
-                {application.status === 'submitted' && 'En cours d’instruction'}
-                {application.status === 'needs_documents' && 'Pièces complémentaires demandées'}
-                {application.status === 'approved' && 'Approuvée'}
-                {application.status === 'rejected' && 'Refusée'}
+                {application.status === 'submitted' && t('loan.status.underReview')}
+                {application.status === 'needs_documents' &&
+                  t('loan.status.additionalDocumentsRequested')}
+                {application.status === 'approved' && t('loan.status.approved')}
+                {application.status === 'rejected' && t('loan.status.rejected')}
               </span>
             </div>
 
             <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[12px] sm:grid-cols-2">
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">APR</dt>
+                <dt className="text-muted">{t('loan.field.apr')}</dt>
                 <dd className="font-semibold text-secondary">{formatPercent(application.apr)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Mensualité</dt>
+                <dt className="text-muted">{t('loan.field.monthlyPayment')}</dt>
                 <dd className="font-semibold text-secondary">{formatUsdc(application.monthly)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Collatéral</dt>
+                <dt className="text-muted">{t('loan.field.collateral')}</dt>
                 <dd className="font-semibold text-secondary">{application.collateralSymbol}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted">Garantie exigée</dt>
+                <dt className="text-muted">{t('loan.field.collateralRequired')}</dt>
                 <dd className="font-semibold text-secondary">
                   {formatUsdc(application.collateralRequired)}
                 </dd>
@@ -109,14 +115,16 @@ export function LoanRequests({
             {pendingDocuments.length > 0 && (
               <div className="mt-4 rounded-[12px] border border-amber-300/25 bg-amber-300/[0.04] p-4">
                 <p className="text-[13px] font-semibold text-primary">
-                  Pièces à déposer ({pendingDocuments.length})
+                  {t('loan.requests.documents.title', { count: pendingDocuments.length })}
                 </p>
                 <ul className="mt-3 space-y-3">
                   {pendingDocuments.map((document) => (
                     <li key={document.id} className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[12px] text-secondary">{document.label}</span>
                       <label className="cursor-pointer rounded-[8px] border border-white/12 px-3 py-1.5 text-[12px] font-semibold text-secondary transition-colors hover:text-primary">
-                        {uploading === document.id ? 'Envoi…' : 'Choisir un fichier'}
+                        {uploading === document.id
+                          ? t('loan.requests.documents.uploading')
+                          : t('loan.requests.documents.choose')}
                         <input
                           type="file"
                           className="hidden"
@@ -132,7 +140,7 @@ export function LoanRequests({
                   ))}
                 </ul>
                 <p className="mt-3 text-[11px] text-muted">
-                  PDF, JPEG, PNG ou WEBP, 5 Mo maximum par pièce.
+                  {t('loan.requests.documents.formats')}
                 </p>
               </div>
             )}
@@ -145,7 +153,9 @@ export function LoanRequests({
                   .map((document) => (
                     <li key={document.id} className="flex items-center justify-between gap-3">
                       <span className="text-secondary">{document.label}</span>
-                      <span className="text-positive">Reçue</span>
+                      <span className="text-positive">
+                        {t('loan.requests.documents.received')}
+                      </span>
                     </li>
                   ))}
               </ul>
@@ -159,17 +169,22 @@ export function LoanRequests({
                 disabled={busy}
                 className="mt-4 h-10 w-full rounded-[10px] bg-brand text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50"
               >
-                Déposer la garantie ({formatUsdc(application.collateralRequired)} ·{' '}
-                {formatUnits(application.collateralUnitsRequired)} {application.collateralSymbol})
+                {t('loan.requests.action.depositCollateral', {
+                  amount: formatUsdc(application.collateralRequired),
+                  units: formatUnits(application.collateralUnitsRequired),
+                  symbol: application.collateralSymbol,
+                })}
               </button>
             )}
 
             {application.status === 'approved' && application.collateral && (
               <div className="mt-4 rounded-[12px] border border-positive/25 bg-positive/[0.05] p-4">
                 <p className="text-[12px] leading-4 text-secondary">
-                  Garantie constituée : {formatUsdc(application.collateral.valueUsdc)} (
-                  {formatUnits(application.collateral.units)} {application.collateral.symbol}). Le
-                  retrait du montant du prêt est ouvert.
+                  {t('loan.requests.collateralReady', {
+                    amount: formatUsdc(application.collateral.valueUsdc),
+                    units: formatUnits(application.collateral.units),
+                    symbol: application.collateral.symbol,
+                  })}
                 </p>
                 {!application.withdrawalRequestId && onRequestWithdrawal && (
                   <button
@@ -178,7 +193,9 @@ export function LoanRequests({
                     disabled={busy}
                     className="mt-3 h-10 w-full rounded-[10px] bg-brand text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
-                    Demander le retrait ({formatUsdc(application.amount)})
+                    {t('loan.requests.action.requestWithdrawal', {
+                      amount: formatUsdc(application.amount),
+                    })}
                   </button>
                 )}
               </div>

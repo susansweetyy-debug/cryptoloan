@@ -3,6 +3,9 @@ import { Link, useLocation } from 'react-router-dom'
 import { Brand } from './Brand'
 import { nav } from '../data/content'
 import { useAuth } from '../lib/auth'
+import { useT } from '../i18n'
+import { LanguageSwitcher } from './LanguageSwitcher'
+import { ProfileButton } from './ProfileButton'
 
 function MenuIcon({ open }: { open: boolean }) {
   return (
@@ -28,6 +31,7 @@ export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
   const { user, loading, signOut } = useAuth()
+  const t = useT()
 
   useEffect(() => {
     setOpenMenu(null)
@@ -40,7 +44,7 @@ export function Header() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  const active = nav.find((item) => item.label === openMenu)
+  const active = nav.find((item) => t(item.labelKey) === openMenu)
 
   return (
     <header className="sticky top-0 z-50 bg-ink-900">
@@ -48,7 +52,7 @@ export function Header() {
         <div className="flex h-[54px] items-center justify-between">
           {/* left: logo + nav */}
           <div className="flex shrink-0 items-center">
-            <Link to="/" className="mr-2 flex w-[120px] items-center" aria-label="Cryptoloan — accueil">
+            <Link to="/" className="mr-2 flex w-[120px] items-center" aria-label="Cryptoloan — home">
               <Brand />
             </Link>
 
@@ -56,67 +60,61 @@ export function Header() {
               {nav.map((item) =>
                 item.columns ? (
                   <div
-                    key={item.label}
+                    key={item.labelKey}
                     className="group relative"
-                    onMouseEnter={() => setOpenMenu(item.label)}
+                    onMouseEnter={() => setOpenMenu(t(item.labelKey))}
                   >
                     <Link
                       to={item.href ?? '/'}
                       className={`block cursor-pointer pt-[28px] pr-5 pb-[30px] text-[14px] leading-[20px] font-medium transition-colors hover:text-muted xl:pr-8 ${
-                        openMenu === item.label ? 'text-muted' : 'text-primary'
+                        openMenu === t(item.labelKey) ? 'text-muted' : 'text-primary'
                       }`}
                     >
-                      {item.label}
+                      {t(item.labelKey)}
                     </Link>
                   </div>
                 ) : (
                   <Link
-                    key={item.label}
+                    key={item.labelKey}
                     to={item.href ?? '/'}
                     className="block pt-[28px] pr-5 pb-[30px] text-[14px] leading-[20px] font-medium text-primary transition-colors hover:text-muted"
                   >
-                    {item.label}
+                    {t(item.labelKey)}
                   </Link>
                 ),
               )}
             </nav>
           </div>
 
-          {/* right: account state and loan CTA */}
+          {/* right: language, account and loan CTA */}
           <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <ProfileButton />
             {loading ? null : user ? (
-              <>
-                <Link
-                  to="/compte"
-                  className="hidden h-8 max-w-[200px] items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex"
-                >
-                  <span className="truncate">{user.email}</span>
-                </Link>
-                <button
-                  onClick={() => void signOut()}
-                  className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-secondary transition-colors hover:bg-white/10 sm:flex"
-                >
-                  Log out
-                </button>
-              </>
+              <button
+                onClick={() => void signOut()}
+                className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-secondary transition-colors hover:bg-white/10 sm:flex"
+              >
+                {t('nav.logout')}
+              </button>
             ) : (
               <>
                 <Link to="/connexion" className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex">
-                  Log in
+                  {t('nav.login')}
                 </Link>
                 <Link to="/inscription" className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex">
-                  Créer un compte
+                  {t('nav.createAccount')}
                 </Link>
               </>
             )}
             <Link to="/pret/demande" className="hidden h-8 items-center justify-center rounded-[24px] bg-brand px-4 text-[14px] font-semibold text-primary transition-opacity hover:opacity-90 sm:flex">
-              Déposer une demande
+              {t('nav.request')}
             </Link>
 
             <button
-              className="flex h-8 w-8 items-center justify-center rounded-[24px] border-[1.5px] border-white/10 transition-colors hover:bg-white/10 lg:hidden"
+              className="flex h-8 w-8 items-center justify-center rounded-[24px] border border-[1.5px] border-white/10 transition-colors hover:bg-white/10 lg:hidden"
               onClick={() => setMobileOpen((v) => !v)}
-              aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+              aria-label={mobileOpen ? t('nav.menu.close') : t('nav.menu.open')}
               aria-expanded={mobileOpen}
             >
               <MenuIcon open={mobileOpen} />
@@ -134,25 +132,27 @@ export function Header() {
           <div className="container-page">
             <div className="mx-auto flex max-w-[1108px] flex-wrap gap-6 py-7">
               {active.columns.map((col, i) => (
-                <div key={col.title ?? col.heading ?? i} className="w-[238px]">
-                  {col.heading && (
+                <div key={col.headingKey ?? i} className="w-[238px]">
+                  {col.headingKey && (
                     <div className="block h-8 text-[12px] leading-4 font-semibold text-secondary transition-colors hover:text-brand-light">
-                      {col.heading}
+                      {t(col.headingKey)}
                     </div>
                   )}
 
-                  {col.title && (
+                  {col.titleKey && (
                     <div className="flex gap-3">
                       <div
                         className={`h-10 w-10 shrink-0 rounded-[10px] bg-gradient-to-br ${iconBg[col.icon ?? 'app']}`}
                       />
                       <div className="flex flex-col gap-1">
                         <span className="block text-[14px] leading-5 font-medium text-primary">
-                          {col.title}
+                          {t(col.titleKey)}
                         </span>
-                        <span className="block text-[12px] leading-5 font-medium tracking-[0.12px] text-secondary">
-                          {col.subtitle}
-                        </span>
+                        {col.subtitleKey && (
+                          <span className="block text-[12px] leading-5 font-medium tracking-[0.12px] text-secondary">
+                            {t(col.subtitleKey)}
+                          </span>
+                        )}
                       </div>
                     </div>
                   )}
@@ -163,7 +163,7 @@ export function Header() {
                         to={col.cta.href}
                         className="flex h-8 items-center justify-center rounded-[24px] border border-white/10 px-3 text-[14px] leading-5 font-medium text-primary transition-colors hover:bg-white/10"
                       >
-                        {col.cta.label}
+                        {t(col.cta.labelKey)}
                       </Link>
                     </div>
                   )}
@@ -172,11 +172,11 @@ export function Header() {
                     <div className="mt-2">
                       {col.links.map((link) => (
                         <Link
-                          key={link.label}
+                          key={link.labelKey}
                           to={link.href}
-                          className="block text-[18px] leading-8 font-semibold text-primary transition-colors hover:text-brand-light"
+                          className="block py-1.5 text-[18px] leading-8 font-semibold text-primary transition-colors hover:text-brand-light"
                         >
-                          {link.label}
+                          {t(link.labelKey)}
                         </Link>
                       ))}
                     </div>
@@ -193,20 +193,20 @@ export function Header() {
         <div className="absolute inset-x-0 top-[54px] max-h-[calc(100vh-54px)] overflow-y-auto border-t border-white/5 bg-ink-900 lg:hidden">
           <div className="container-page py-5">
             {nav.map((item) => (
-              <div key={item.label} className="border-b border-white/6 py-4">
+              <div key={item.labelKey} className="border-b border-white/6 py-4">
                 <Link to={item.href ?? '/'} className="text-[14px] font-semibold text-primary">
-                  {item.label}
+                  {t(item.labelKey)}
                 </Link>
                 {item.columns && (
                   <div className="mt-2 space-y-1">
                     {item.columns.flatMap((c) => c.links ?? []).map((link) => (
                       <Link
-                        key={link.label}
+                        key={link.labelKey}
                         to={link.href}
                         onClick={() => setMobileOpen(false)}
                         className="block py-1.5 text-[14px] text-secondary"
                       >
-                        {link.label}
+                        {t(link.labelKey)}
                       </Link>
                     ))}
                   </div>
@@ -214,12 +214,12 @@ export function Header() {
               </div>
             ))}
             <Link to="/pret/demande" onClick={() => setMobileOpen(false)} className="mt-5 flex h-10 items-center justify-center rounded-[24px] bg-brand text-[14px] font-semibold text-primary">
-              Déposer une demande
+              {t('nav.request')}
             </Link>
             {loading ? null : user ? (
               <>
                 <Link to="/compte" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
-                  Mon compte
+                  {t('nav.myAccount')}
                 </Link>
                 <button
                   onClick={() => {
@@ -228,16 +228,16 @@ export function Header() {
                   }}
                   className="mt-2 flex h-10 w-full items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-secondary"
                 >
-                  Log out
+                  {t('nav.logout')}
                 </button>
               </>
             ) : (
               <>
                 <Link to="/connexion" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
-                  Log in
+                  {t('nav.login')}
                 </Link>
                 <Link to="/inscription" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
-                  Créer un compte
+                  {t('nav.createAccount')}
                 </Link>
               </>
             )}

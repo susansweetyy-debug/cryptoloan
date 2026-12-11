@@ -1,33 +1,34 @@
+import { useT } from '../../i18n'
+
 const useCases = [
   {
-    title: 'Consolider un crédit',
-    description:
-      'Remplacez un prêt plus cher par un taux unique. Intérêts simples, le coût total ne bouge plus.',
+    titleKey: 'loan.useCases.consolidate.title',
+    descriptionKey: 'loan.useCases.consolidate.description',
     art: 'consolidate',
   },
   {
-    title: 'Réparation auto',
-    description: 'Gardez la route, pas votre trésorerie.',
+    titleKey: 'loan.useCases.car.title',
+    descriptionKey: 'loan.useCases.car.description',
     art: 'car',
   },
   {
-    title: "Dépense d'urgence",
-    description: "L'imprévu est prévu.",
+    titleKey: 'loan.useCases.emergency.title',
+    descriptionKey: 'loan.useCases.emergency.description',
     art: 'emergency',
   },
   {
-    title: 'Travaux',
-    description: 'Rénovation, équipement : financez ce qui compte.',
+    titleKey: 'loan.useCases.works.title',
+    descriptionKey: 'loan.useCases.works.description',
     art: 'works',
   },
   {
-    title: 'Événement de vie',
-    description: 'Mariage, déménagement : un peu d’air.',
+    titleKey: 'loan.useCases.life.title',
+    descriptionKey: 'loan.useCases.life.description',
     art: 'life',
   },
   {
-    title: 'Frais médicaux',
-    description: 'Les accidents arrivent, soyez traité.',
+    titleKey: 'loan.useCases.medical.title',
+    descriptionKey: 'loan.useCases.medical.description',
     art: 'medical',
   },
 ]
@@ -42,17 +43,19 @@ const artIcons: Record<string, string> = {
 }
 
 export function UseCases() {
+  const t = useT()
+
   return (
     <section id="motifs" className="bg-ink-900 pb-16 sm:pb-20 lg:pb-24">
       <div className="container-content">
         <h2 className="text-balance mb-10 max-w-[620px] text-[28px] leading-[1.18] font-semibold tracking-[-0.03em] text-primary sm:text-[38px]">
-          Pourquoi emprunter chez Cryptoloan
+          {t('loan.useCases.title')}
         </h2>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {useCases.map((uc) => (
             <article
-              key={uc.title}
+              key={uc.art}
               className="group flex flex-col rounded-[16px] border border-white/8 bg-ink-850 p-6 transition-colors hover:bg-ink-800"
             >
               <span className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-gradient-to-br from-brand/25 to-brand-deep/10 text-brand-light">
@@ -61,9 +64,11 @@ export function UseCases() {
                 </svg>
               </span>
               <h3 className="mt-4 text-[19px] leading-[25px] font-semibold tracking-[-0.02em] text-primary">
-                {uc.title}
+                {t(uc.titleKey)}
               </h3>
-              <p className="mt-2 text-[14px] leading-[20px] text-secondary">{uc.description}</p>
+              <p className="mt-2 text-[14px] leading-[20px] text-secondary">
+                {t(uc.descriptionKey)}
+              </p>
             </article>
           ))}
         </div>

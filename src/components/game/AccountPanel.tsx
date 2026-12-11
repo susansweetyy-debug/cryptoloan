@@ -9,6 +9,7 @@ import {
 import { fetchLoanApplications, type LoanApplication } from '../../lib/loan-api'
 import { LoanSummary } from '../pret/LoanSummary'
 import { formatUsdc } from '../../lib/format'
+import { useT } from '../../i18n'
 
 /**
  * Compte de jeu : paramètres de payout (adresse + mot de passe de retrait),
@@ -22,6 +23,7 @@ export function AccountPanel({
   session: SessionState | null
   onSession: (session: SessionState) => void
 }) {
+  const t = useT()
   const [address, setAddress] = useState('')
   const [password, setPassword] = useState('')
   const [withdrawAmount, setWithdrawAmount] = useState('')
@@ -45,7 +47,7 @@ export function AccountPanel({
     try {
       await fn()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action impossible.')
+      setError(e instanceof Error ? e.message : t('game.account.error.action'))
     } finally {
       setBusy(false)
     }
@@ -56,7 +58,7 @@ export function AccountPanel({
       const { session: updated } = await savePayoutSettings(address, password)
       onSession(updated)
       setPassword('')
-      setNotice('Paramètres de payout enregistrés.')
+      setNotice(t('game.account.payout.saved'))
     })
 
   const withdraw = () =>
@@ -68,7 +70,7 @@ export function AccountPanel({
       onSession(updated)
       setWithdrawAmount('')
       setWithdrawPassword('')
-      setNotice('Demande de retrait envoyée : le montant est réservé sur votre solde.')
+      setNotice(t('game.account.withdraw.sent'))
     })
 
   const deposit = () =>
@@ -76,13 +78,13 @@ export function AccountPanel({
       const { session: updated } = await requestDeposit(Number(depositAmount))
       onSession(updated)
       setDepositAmount('')
-      setNotice('Demande de dépôt envoyée : le service client la traite.')
+      setNotice(t('game.account.deposit.sent'))
     })
 
   if (!session) {
     return (
       <div className="rounded-[16px] border border-white/8 bg-ink-850 p-8 text-center">
-        <p className="text-[14px] text-secondary">Chargement du compte…</p>
+        <p className="text-[14px] text-secondary">{t('game.account.loading')}</p>
       </div>
     )
   }
@@ -101,32 +103,29 @@ export function AccountPanel({
           to="/pret/demande"
           className="mt-2 inline-block text-[12px] font-semibold text-brand-light transition-colors hover:text-primary"
         >
-          Gérer mon prêt →
+          {t('game.account.manageLoan')}
         </Link>
       </div>
 
       {/* Payout */}
       <div className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
-        <h3 className="text-[15px] font-semibold text-primary">Paramètres de payout</h3>
-        <p className="mt-1.5 text-[12px] leading-4 text-muted">
-          Votre adresse de destination et le mot de passe qui autorise vos retraits. Le mot de passe
-          n&apos;est jamais stocké en clair.
-        </p>
+        <h3 className="text-[15px] font-semibold text-primary">{t('game.account.payout.title')}</h3>
+        <p className="mt-1.5 text-[12px] leading-4 text-muted">{t('game.account.payout.intro')}</p>
 
         <label className="mt-3 block text-[11px] text-secondary" htmlFor="payout-address">
-          Adresse de portefeuille
+          {t('game.account.payout.address')}
         </label>
         <input
           id="payout-address"
           className={inputClass}
           value={address}
           onChange={(e) => setAddress(e.target.value)}
-          placeholder={session.payout.address || 'Adresse de destination'}
+          placeholder={session.payout.address || t('game.account.payout.addressPlaceholder')}
           autoComplete="off"
         />
 
         <label className="mt-3 block text-[11px] text-secondary" htmlFor="payout-password">
-          Mot de passe de retrait
+          {t('game.account.password.label')}
         </label>
         <input
           id="payout-password"
@@ -134,41 +133,40 @@ export function AccountPanel({
           className={inputClass}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="8 caractères minimum"
+          placeholder={t('game.account.password.placeholder')}
           autoComplete="new-password"
         />
 
         <button onClick={savePayout} disabled={busy} className={buttonClass}>
-          {session.payout.configured ? 'Mettre à jour' : 'Enregistrer'}
+          {session.payout.configured
+            ? t('game.account.payout.update')
+            : t('game.account.payout.save')}
         </button>
         {session.payout.configured && (
           <p className="mt-2 text-[11px] text-muted">
-            Adresse enregistrée : <span className="text-secondary">{session.payout.address}</span>
+            {t('game.account.payout.savedAddress', { address: session.payout.address })}
           </p>
         )}
       </div>
 
       {/* Retrait */}
       <div className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
-        <h3 className="text-[15px] font-semibold text-primary">Retrait</h3>
-        <p className="mt-1.5 text-[12px] leading-4 text-muted">
-          Le montant est réservé immédiatement sur votre solde de jeu, puis envoyé par le service
-          client à l&apos;adresse enregistrée.
-        </p>
+        <h3 className="text-[15px] font-semibold text-primary">{t('game.account.withdraw.title')}</h3>
+        <p className="mt-1.5 text-[12px] leading-4 text-muted">{t('game.account.withdraw.intro')}</p>
 
         <div className="mt-3 flex items-baseline justify-between text-[11px] text-muted">
-          <span>Solde disponible</span>
+          <span>{t('game.account.withdraw.balance')}</span>
           <span className="font-semibold text-secondary">{formatUsdc(session.balance)}</span>
         </div>
         <div className="mt-1 flex items-baseline justify-between text-[11px] text-muted">
-          <span>Retiré aujourd&apos;hui</span>
+          <span>{t('game.account.withdraw.today')}</span>
           <span className="font-semibold text-secondary">
             {formatUsdc(session.withdrawalToday)} / {formatUsdc(session.limits.dailyWithdrawal)}
           </span>
         </div>
 
         <label className="mt-3 block text-[11px] text-secondary" htmlFor="withdraw-amount">
-          Montant (USDC)
+          {t('game.account.amount')}
         </label>
         <input
           id="withdraw-amount"
@@ -180,7 +178,7 @@ export function AccountPanel({
         />
 
         <label className="mt-3 block text-[11px] text-secondary" htmlFor="withdraw-password">
-          Mot de passe de retrait
+          {t('game.account.password.label')}
         </label>
         <input
           id="withdraw-password"
@@ -192,19 +190,17 @@ export function AccountPanel({
         />
 
         <button onClick={withdraw} disabled={busy} className={buttonClass}>
-          Demander le retrait
+          {t('game.account.withdraw.submit')}
         </button>
       </div>
 
       {/* Dépôt */}
       <div className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
-        <h3 className="text-[15px] font-semibold text-primary">Dépôt</h3>
-        <p className="mt-1.5 text-[12px] leading-4 text-muted">
-          Déclarez votre dépôt : le service client le traite et crédite votre portefeuille USDC.
-        </p>
+        <h3 className="text-[15px] font-semibold text-primary">{t('game.account.deposit.title')}</h3>
+        <p className="mt-1.5 text-[12px] leading-4 text-muted">{t('game.account.deposit.intro')}</p>
 
         <label className="mt-3 block text-[11px] text-secondary" htmlFor="deposit-amount">
-          Montant (USDC)
+          {t('game.account.amount')}
         </label>
         <input
           id="deposit-amount"
@@ -216,7 +212,7 @@ export function AccountPanel({
         />
 
         <button onClick={deposit} disabled={busy} className={buttonClass}>
-          Demander le dépôt
+          {t('game.account.deposit.submit')}
         </button>
 
         {session.requests.length > 0 && (
@@ -224,7 +220,10 @@ export function AccountPanel({
             {session.requests.slice(0, 4).map((r) => (
               <li key={r.id} className="flex items-baseline justify-between gap-2 text-[11px]">
                 <span className="text-secondary">
-                  {r.kind === 'deposit' ? 'Dépôt' : 'Retrait'} · {formatUsdc(r.amount)}
+                  {r.kind === 'deposit'
+                    ? t('game.account.request.deposit')
+                    : t('game.account.request.withdrawal')}{' '}
+                  · {formatUsdc(r.amount)}
                 </span>
                 <span
                   className={
@@ -236,10 +235,10 @@ export function AccountPanel({
                   }
                 >
                   {r.status === 'approved'
-                    ? 'Traité'
+                    ? t('game.account.request.approved')
                     : r.status === 'rejected'
-                      ? 'Refusé'
-                      : 'En attente'}
+                      ? t('game.account.request.rejected')
+                      : t('game.account.request.pending')}
                 </span>
               </li>
             ))}

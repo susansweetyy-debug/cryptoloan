@@ -1,9 +1,11 @@
+import { useT } from '../i18n'
+
 const paths = [
   {
-    eyebrow: 'Easy & Fast',
-    title: 'App Cryptoloan',
-    description: 'La plateforme tout-en-un conçue pour votre quotidien',
-    cta: 'Commencez maintenant',
+    eyebrowKey: 'home.paths.1.eyebrow',
+    titleKey: 'home.paths.1.title',
+    descriptionKey: 'home.paths.1.desc',
+    ctaKey: 'home.paths.1.cta',
     art: (
       <svg viewBox="0 0 200 150" className="h-full w-full" aria-hidden="true">
         <defs>
@@ -22,10 +24,10 @@ const paths = [
     ),
   },
   {
-    eyebrow: 'Explore DeFi',
-    title: 'Onchain Wallet',
-    description: 'Wallet en auto-conservation conçu pour les utilisateurs Web3',
-    cta: 'Téléchargez l’app',
+    eyebrowKey: 'home.paths.2.eyebrow',
+    titleKey: 'home.paths.2.title',
+    descriptionKey: 'home.paths.2.desc',
+    ctaKey: 'home.paths.2.cta',
     art: (
       <svg viewBox="0 0 200 150" className="h-full w-full" aria-hidden="true">
         <defs>
@@ -43,32 +45,34 @@ const paths = [
 ]
 
 export function PlatformPaths() {
+  const t = useT()
+
   return (
     <section id="plateforme" className="bg-ink-900 pb-16 sm:pb-20 lg:pb-24">
       <div className="container-content">
         <h2 className="text-balance mb-10 max-w-[760px] text-[28px] leading-[1.18] font-semibold tracking-[-0.03em] text-primary sm:text-[40px]">
-          Une plateforme, plusieurs façons d&apos;utiliser la crypto
+          {t('home.paths.title')}
         </h2>
 
         <div className="grid gap-4 lg:grid-cols-2">
           {paths.map((p) => (
             <article
-              key={p.title}
+              key={p.titleKey}
               className="group relative overflow-hidden rounded-[16px] bg-ink-850 p-8 transition-colors duration-300 hover:bg-ink-800"
             >
               <div className="relative z-10 max-w-[360px]">
                 <p className="text-[13px] font-semibold tracking-[0.6px] text-brand-light uppercase">
-                  {p.eyebrow}
+                  {t(p.eyebrowKey)}
                 </p>
                 <h3 className="mt-2 text-[24px] leading-[30px] font-semibold tracking-[-0.02em] text-primary">
-                  {p.title}
+                  {t(p.titleKey)}
                 </h3>
-                <p className="mt-2 text-[15px] leading-[22px] text-secondary">{p.description}</p>
+                <p className="mt-2 text-[15px] leading-[22px] text-secondary">{t(p.descriptionKey)}</p>
                 <a
                   href="#plateforme"
                   className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-semibold text-brand-light transition-colors hover:text-primary"
                 >
-                  {p.cta}
+                  {t(p.ctaKey)}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
                     <path d="M5 12h14m0 0-6-6m6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>

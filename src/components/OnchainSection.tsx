@@ -1,10 +1,11 @@
 import { Button } from './ui/Button'
 import { PhoneMockup } from './Mockups'
+import { useT } from '../i18n'
 
 const onchainFeatures = [
   {
-    title: 'Auto-Conservation complète',
-    description: 'Gardez le contrôle total de vos clés privées et de vos actifs',
+    titleKey: 'home.onchain.feature.1.title',
+    descriptionKey: 'home.onchain.feature.1.desc',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
         <path d="M12 3 20 6.4V12c0 4.8-3.4 8.7-8 10-4.6-1.3-8-5.2-8-10V6.4L12 3Z" strokeLinejoin="round" />
@@ -13,8 +14,8 @@ const onchainFeatures = [
     ),
   },
   {
-    title: 'Accès multichaîne',
-    description: 'Connectez-vous et interagissez facilement sur plusieurs blockchains',
+    titleKey: 'home.onchain.feature.2.title',
+    descriptionKey: 'home.onchain.feature.2.desc',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
         <circle cx="6" cy="6" r="3" />
@@ -24,8 +25,8 @@ const onchainFeatures = [
     ),
   },
   {
-    title: 'Intégration DeFi',
-    description: 'Accédez à des centaines de DApps et de protocoles au même endroit',
+    titleKey: 'home.onchain.feature.3.title',
+    descriptionKey: 'home.onchain.feature.3.desc',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
         <rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -38,6 +39,8 @@ const onchainFeatures = [
 ]
 
 export function OnchainSection() {
+  const t = useT()
+
   return (
     <section id="onchain" className="relative overflow-hidden bg-cloud py-16 sm:py-20 lg:py-28">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-white/70 to-transparent" />
@@ -50,14 +53,14 @@ export function OnchainSection() {
                 <path d="M12 3 20 6.4V12c0 4.8-3.4 8.7-8 10-4.6-1.3-8-5.2-8-10V6.4L12 3Z" strokeLinejoin="round" />
               </svg>
             </span>
-            Onchain Wallet
+            {t('home.onchain.badge')}
           </p>
 
           <h2 className="text-balance mx-auto mt-5 max-w-[720px] text-[32px] leading-[1.12] font-semibold tracking-[-0.035em] text-navy-900 sm:text-[46px] lg:text-[56px]">
-            Votre accès onchain de confiance
+            {t('home.onchain.title')}
           </h2>
           <p className="text-balance mx-auto mt-4 max-w-[560px] text-[17px] leading-[26px] text-muted sm:text-[20px]">
-            Prenez le contrôle total de vos crypto et gérez vos actifs en toute sécurité
+            {t('home.onchain.subtitle')}
           </p>
         </div>
 
@@ -68,34 +71,31 @@ export function OnchainSection() {
         <div className="mt-14 grid gap-6 sm:grid-cols-3">
           {onchainFeatures.map((f) => (
             <div
-              key={f.title}
+              key={f.titleKey}
               className="rounded-[16px] border border-navy-900/8 bg-white/70 p-6 backdrop-blur-sm"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-navy-900 text-brand-light">
                 {f.icon}
               </span>
               <h3 className="mt-4 text-[17px] leading-[22px] font-semibold text-navy-900">
-                {f.title}
+                {t(f.titleKey)}
               </h3>
-              <p className="mt-1.5 text-[14px] leading-[20px] text-muted">{f.description}</p>
+              <p className="mt-1.5 text-[14px] leading-[20px] text-muted">{t(f.descriptionKey)}</p>
             </div>
           ))}
         </div>
 
         <div className="mt-10 flex flex-col items-center gap-4">
           <Button href="#telecharger" size="lg">
-            Obtenir Onchain Wallet
+            {t('home.onchain.cta')}
           </Button>
           <p className="text-[13px] text-muted">
-            Choisissez votre mode d&apos;accès : depuis l&apos;app mobile ou via l&apos;extension de
-            navigateur
+            {t('home.onchain.note')}
           </p>
         </div>
 
         <p className="mx-auto mt-12 max-w-[820px] text-center text-[12px] leading-[18px] text-muted/80">
-          Le Portefeuille Onchain est un produit distinct et n&apos;est pas régi par le Règlement
-          (UE) 2023/1114 sur les marchés de crypto-actifs (« MiCA »), tel qu&apos;appliqué à
-          Malte par le Markets in Crypto Assets Act.
+          {t('home.onchain.disclaimer')}
         </p>
       </div>
     </section>

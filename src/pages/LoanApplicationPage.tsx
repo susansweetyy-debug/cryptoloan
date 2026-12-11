@@ -11,6 +11,7 @@ import {
 } from '../lib/loan-api'
 import { fetchSession, requestDeposit, type SessionState } from '../lib/game-api'
 import { formatUsdc } from '../lib/format'
+import { useT } from '../i18n'
 
 /**
  * Espace « Demande de prêt » : le formulaire, la ligne « Prêt » du compte et
@@ -31,6 +32,8 @@ export function LoanApplicationPage() {
   const [withdrawPassword, setWithdrawPassword] = useState('')
   const [depositAmount, setDepositAmount] = useState('')
 
+  const t = useT()
+
   const refresh = useCallback(async () => {
     const data = await fetchLoanApplications()
     setApplications(data.applications)
@@ -39,12 +42,14 @@ export function LoanApplicationPage() {
 
   useEffect(() => {
     refresh().catch((e) =>
-      setError(e instanceof Error ? e.message : 'Service indisponible.'),
+      setError(
+        e instanceof Error ? e.message : t('loan.application.error.serviceUnavailable'),
+      ),
     )
     fetchSession()
       .then(setSession)
       .catch(() => undefined)
-  }, [refresh])
+  }, [refresh, t])
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -53,7 +58,7 @@ export function LoanApplicationPage() {
     try {
       await fn()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action impossible.')
+      setError(e instanceof Error ? e.message : t('loan.application.error.actionFailed'))
     } finally {
       setBusy(false)
     }
@@ -64,7 +69,7 @@ export function LoanApplicationPage() {
       await depositLoanCollateral(target.id, target.collateralUnitsRequired)
       await refresh()
       setSession(await fetchSession())
-      setNotice('Garantie déposée : le retrait du montant du prêt est désormais possible.')
+      setNotice(t('loan.application.notice.collateralDeposited'))
     })
 
   const askWithdrawal = (target: LoanApplication) => {
@@ -79,14 +84,14 @@ export function LoanApplicationPage() {
       await requestLoanWithdrawal(withdrawFor.id, withdrawPassword)
       setWithdrawFor(null)
       await refresh()
-      setNotice('Demande de retrait envoyée : le service client envoie les fonds.')
+      setNotice(t('loan.application.notice.withdrawalRequested'))
     })
 
   const declareDeposit = () =>
     run(async () => {
       await requestDeposit(Number(depositAmount))
       setDepositAmount('')
-      setNotice('Demande de dépôt envoyée : le service client la traite.')
+      setNotice(t('loan.application.notice.depositRequested'))
     })
 
   const walletHolding = (symbol: string) =>
@@ -96,14 +101,13 @@ export function LoanApplicationPage() {
     <main className="bg-ink-900 pb-24 pt-10">
       <div className="container-content">
         <p className="text-[13px] font-semibold tracking-[0.6px] text-brand-light uppercase">
-          Prêt crypto
+          {t('loan.application.eyebrow')}
         </p>
         <h1 className="mt-3 text-balance max-w-[760px] text-[30px] leading-[1.12] font-semibold tracking-[-0.03em] text-primary sm:text-[42px]">
-          Votre demande de prêt, étape par étape
+          {t('loan.application.title')}
         </h1>
         <p className="mt-4 max-w-[680px] text-[15px] leading-6 text-secondary">
-          Vous remplissez, l&apos;administration décide. Tant que la garantie n&apos;est pas
-          constituée, le montant du prêt reste gelé sur votre compte.
+          {t('loan.application.intro')}
         </p>
 
         <div className="mt-8 grid gap-4 lg:grid-cols-3">
@@ -116,10 +120,11 @@ export function LoanApplicationPage() {
 
           {/* Fonds disponibles : il faut de quoi constituer la garantie. */}
           <div className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
-            <h3 className="text-[15px] font-semibold text-primary">Mes fonds</h3>
+            <h3 className="text-[15px] font-semibold text-primary">
+              {t('loan.application.funds.title')}
+            </h3>
             <p className="mt-1.5 text-[12px] leading-4 text-muted">
-              La garantie est prélevée sur votre portefeuille. Déposez d&apos;abord les fonds
-              nécessaires si votre portefeuille est trop court.
+              {t('loan.application.funds.hint')}
             </p>
 
             {session && (
@@ -137,14 +142,16 @@ export function LoanApplicationPage() {
 
             {loan && !loan.collateral && loan.status === 'approved' && (
               <p className="mt-3 text-[11px] leading-4 text-muted">
-                Garantie attendue : {formatUsdc(loan.collateralRequired)} de{' '}
-                {loan.collateralSymbol}. Portefeuille :{' '}
-                {formatUsdc(walletHolding(loan.collateralSymbol)?.valueUsdc ?? 0)}.
+                {t('loan.application.funds.collateralExpected', {
+                  amount: formatUsdc(loan.collateralRequired),
+                  symbol: loan.collateralSymbol,
+                  wallet: formatUsdc(walletHolding(loan.collateralSymbol)?.valueUsdc ?? 0),
+                })}
               </p>
             )}
 
             <label className="mt-3 block text-[11px] text-secondary" htmlFor="loan-deposit">
-              Déclarer un dépôt (USDC)
+              {t('loan.application.funds.depositLabel')}
             </label>
             <input
               id="loan-deposit"
@@ -160,26 +167,28 @@ export function LoanApplicationPage() {
               disabled={busy || !depositAmount}
               className="mt-3 h-10 w-full rounded-[10px] border border-white/12 text-[13px] font-semibold text-secondary transition-colors hover:text-primary disabled:opacity-40"
             >
-              Demander le dépôt
+              {t('loan.application.funds.depositButton')}
             </button>
           </div>
 
           {/* Mot de passe de retrait : nécessaire pour le décaissement. */}
           <div className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
-            <h3 className="text-[15px] font-semibold text-primary">Retrait du prêt</h3>
+            <h3 className="text-[15px] font-semibold text-primary">
+              {t('loan.application.withdrawal.title')}
+            </h3>
             <p className="mt-1.5 text-[12px] leading-4 text-muted">
-              Le décaissement part vers votre adresse de destination. Elle et le mot de passe de
-              retrait se règlent dans votre compte.
+              {t('loan.application.withdrawal.hint')}
             </p>
 
             {session?.payout.configured ? (
               <p className="mt-3 rounded-[10px] border border-positive/25 bg-positive/[0.05] p-3 text-[12px] leading-4 text-secondary">
-                Adresse enregistrée :{' '}
-                <span className="font-semibold">{session.payout.address}</span>
+                {t('loan.application.withdrawal.addressSaved', {
+                  address: session.payout.address,
+                })}
               </p>
             ) : (
               <p className="mt-3 rounded-[10px] border border-amber-300/25 bg-amber-300/[0.04] p-3 text-[12px] leading-4 text-secondary">
-                Aucune adresse de destination enregistrée : le retrait sera refusé.
+                {t('loan.application.withdrawal.addressMissing')}
               </p>
             )}
 
@@ -187,13 +196,13 @@ export function LoanApplicationPage() {
               to="/jeux"
               className="mt-3 inline-block text-[12px] font-semibold text-brand-light transition-colors hover:text-primary"
             >
-              Ouvrir mon compte →
+              {t('loan.application.withdrawal.openAccount')} →
             </Link>
 
             {withdrawFor && (
               <div className="mt-4 border-t border-white/8 pt-4">
                 <label className="block text-[11px] text-secondary" htmlFor="loan-withdraw-password">
-                  Mot de passe de retrait
+                  {t('loan.application.withdrawal.passwordLabel')}
                 </label>
                 <input
                   id="loan-withdraw-password"
@@ -202,7 +211,7 @@ export function LoanApplicationPage() {
                   className="mt-2 h-10 w-full rounded-[10px] border border-white/10 bg-white/[0.03] px-3 text-[14px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none"
                   value={withdrawPassword}
                   onChange={(e) => setWithdrawPassword(e.target.value)}
-                  placeholder="8 caractères minimum"
+                  placeholder={t('loan.application.withdrawal.passwordPlaceholder')}
                 />
                 <div className="mt-3 flex gap-2">
                   <button
@@ -211,14 +220,14 @@ export function LoanApplicationPage() {
                     disabled={busy}
                     className="h-10 flex-1 rounded-[10px] bg-brand text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
-                    Confirmer
+                    {t('loan.application.withdrawal.confirm')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setWithdrawFor(null)}
                     className="h-10 rounded-[10px] border border-white/12 px-4 text-[13px] font-semibold text-secondary transition-colors hover:text-primary"
                   >
-                    Annuler
+                    {t('loan.application.withdrawal.cancel')}
                   </button>
                 </div>
               </div>
