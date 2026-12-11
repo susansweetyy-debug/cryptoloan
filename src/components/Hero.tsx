@@ -18,7 +18,7 @@ export function Hero() {
             {t('home.hero.suffix')}
           </h1>
           <div className="mt-7">
-            <Button href="/pret/demande" size="lg" className="min-w-[180px] rounded-full bg-white text-[#075bea] hover:bg-blue-50">
+            <Button href="/pret/demande" size="lg" className="min-w-[180px] rounded-full bg-white !text-[#075bea] hover:bg-blue-50">
               {t('home.hero.cta')}
             </Button>
           </div>
