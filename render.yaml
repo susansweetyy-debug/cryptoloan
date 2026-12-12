@@ -14,7 +14,9 @@ services:
     plan: free
     region: frankfurt
     rootDir: server
-    buildCommand: npm ci && npm run build
+    # Render runs npm ci with production-only dependencies by default. The
+    # TypeScript compiler and Node/Express type declarations are dev deps.
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /health
     autoDeploy: true
