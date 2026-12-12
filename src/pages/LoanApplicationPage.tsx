@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { LoanRequests } from '../components/pret/LoanRequests'
 import { LoanWizard } from '../components/pret/LoanWizard'
 import {
-  depositLoanCollateral,
   fetchLoanApplications,
   requestLoanWithdrawal,
   fetchLoanSession,
@@ -68,13 +67,6 @@ export function LoanApplicationPage() {
     }
   }
 
-  const depositCollateral = (target: LoanApplication) =>
-    run(async () => {
-      await depositLoanCollateral(target.id, target.collateralUnitsRequired)
-      await refresh()
-      setNotice(t('loan.application.notice.collateralDeposited'))
-    })
-
   const askWithdrawal = (target: LoanApplication) => {
     setWithdrawFor(target)
     setWithdrawPassword('')
@@ -133,7 +125,6 @@ export function LoanApplicationPage() {
             applications={applications}
             onChanged={refresh}
             busy={busy}
-            onDepositCollateral={depositCollateral}
             onRequestWithdrawal={askWithdrawal}
           />
         </div>

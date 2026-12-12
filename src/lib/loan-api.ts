@@ -100,6 +100,14 @@ export type LoanCollateral = {
   unitPrice: number
   depositedAt: number
 }
+export type LoanCollateralEvidence = {
+  units: number
+  network: string
+  reference: string
+  requestedAt: number
+  status: 'pending_review' | 'rejected' | 'confirmed'
+  adminNote: string | null
+}
 
 export type LoanApplication = {
   id: string
@@ -127,9 +135,11 @@ export type LoanApplication = {
   /** Montant crédité sur la ligne « Prêt » : visible, mais gelé. */
   frozenAmount: number
   collateral: LoanCollateral | null
+  collateralEvidence: LoanCollateralEvidence | null
   withdrawalEnabled: boolean
   withdrawalRequestId: string | null
   withdrawalAddress: string | null
+  disbursementReference: string | null
   fundedAt: number | null
   dueAt: number | null
   amountDue: number
@@ -171,6 +181,15 @@ export async function submitLoanRepayment(
 ): Promise<{ application: LoanApplication; account: LoanAccountSummary }> {
   return apiFetch(`/api/loan/applications/${applicationId}/repayment`, {
     method: 'POST', credentials: 'include', body: { reference, note },
+  })
+}
+
+export async function submitLoanCollateralEvidence(
+  applicationId: string,
+  input: { units: number; network: string; reference: string },
+): Promise<{ application: LoanApplication }> {
+  return apiFetch(`/api/loan/applications/${applicationId}/collateral`, {
+    method: 'POST', credentials: 'include', body: input,
   })
 }
 
@@ -303,11 +322,12 @@ export async function completeAdminLoanDisbursement(
   applicationId: string,
   sessionId: string,
   requestId: string,
+  transactionReference: string,
 ): Promise<{ application: LoanApplication }> {
   return apiFetch(`/api/admin/loan/applications/${applicationId}/disbursement`, {
     method: 'POST',
     headers: { 'x-admin-key': adminKey },
-    body: { sessionId, requestId },
+    body: { sessionId, requestId, transactionReference },
   })
 }
 
@@ -319,6 +339,18 @@ export async function resolveAdminLoanRepayment(
 ): Promise<{ application: LoanApplication }> {
   return apiFetch(`/api/admin/loan/applications/${applicationId}/repayment`, {
     method: 'POST', headers: { 'x-admin-key': adminKey }, body: { decision, note },
+  })
+}
+
+export async function resolveAdminLoanCollateral(
+  adminKey: string,
+  applicationId: string,
+  decision: 'confirmed' | 'rejected',
+  note = '',
+  verifiedValueUsdc?: number,
+): Promise<{ application: LoanApplication }> {
+  return apiFetch(`/api/admin/loan/applications/${applicationId}/collateral`, {
+    method: 'POST', headers: { 'x-admin-key': adminKey }, body: { decision, note, verifiedValueUsdc },
   })
 }
 

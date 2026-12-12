@@ -11,6 +11,13 @@ export const loan: Record<string, string> = {
   'loan.field.liquidationThreshold': 'Seuil de liquidation',
   'loan.field.ltvMax': 'LTV max',
   'loan.field.totalCost': 'Coût total du crédit',
+  'loan.requests.collateral.instructions': 'Demandez au support l’adresse officielle avant d’envoyer au moins {units} {symbol} (valeur estimée : {amount}). Indiquez le réseau et la référence de transaction ; l’admin vérifie la réception avant le versement.',
+  'loan.requests.collateral.units': 'Montant transféré',
+  'loan.requests.collateral.network': 'Réseau (par exemple Ethereum)',
+  'loan.requests.collateral.reference': 'Hash / référence de transaction',
+  'loan.requests.collateral.submit': 'Soumettre le transfert à vérification',
+  'loan.requests.collateral.pending': 'Transfert signalé sur {network} ({reference}). En attente de vérification par l’admin.',
+  'loan.requests.collateral.rejected': 'Le transfert n’a pas été vérifié. Corrigez les informations et soumettez une nouvelle preuve.',
 
   /* Statuts d'un dossier */
   'loan.status.underReview': 'En cours d\'examen',

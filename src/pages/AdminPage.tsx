@@ -7,6 +7,7 @@ import {
   fetchAdminLoans,
   requestAdminLoanDocument,
   resolveAdminLoanRepayment,
+  resolveAdminLoanCollateral,
   LOAN_WORKFLOW_KEYS,
   type AdminLoanApplication,
 } from '../lib/loan-api'
@@ -39,6 +40,8 @@ export function AdminPage() {
   const [applications, setApplications] = useState<AdminLoanApplication[]>([])
   const [users, setUsers] = useState<AdminUser[]>([])
   const [note, setNote] = useState('')
+  const [verifiedCollateralValues, setVerifiedCollateralValues] = useState<Record<string, string>>({})
+  const [disbursementReferences, setDisbursementReferences] = useState<Record<string, string>>({})
   const [documentLabel, setDocumentLabel] = useState('')
   const [documentStep, setDocumentStep] = useState<1 | 2 | 3>(3)
   const [workflowNote, setWorkflowNote] = useState('')
@@ -113,7 +116,10 @@ export function AdminPage() {
   const completeDisbursement = (application: AdminLoanApplication) =>
     run(async () => {
       if (!application.withdrawalRequestId) throw new Error('account.admin.error.disbursementMissing')
-      await completeAdminLoanDisbursement(adminKey, application.id, application.sessionId, application.withdrawalRequestId)
+      const reference = disbursementReferences[application.id]?.trim() ?? ''
+      if (reference.length < 8) throw new Error('account.admin.disbursement.referenceRequired')
+      await completeAdminLoanDisbursement(adminKey, application.id, application.sessionId, application.withdrawalRequestId, reference)
+      setDisbursementReferences(refs => ({ ...refs, [application.id]: '' }))
       await load()
       setNotice('account.admin.notice.disbursementCompleted')
     })
@@ -124,6 +130,14 @@ export function AdminPage() {
       setNote('')
       await load()
       setNotice(decision === 'confirmed' ? 'account.admin.repayment.confirmed' : 'account.admin.repayment.rejected')
+    })
+
+  const resolveCollateral = (application: AdminLoanApplication, decision: 'confirmed' | 'rejected') =>
+    run(async () => {
+      await resolveAdminLoanCollateral(adminKey, application.id, decision, note, Number(verifiedCollateralValues[application.id]))
+      setNote('')
+      await load()
+      setNotice(decision === 'confirmed' ? 'account.admin.collateral.confirmed' : 'account.admin.collateral.rejected')
     })
 
   const download = (documentId: string) =>
@@ -318,7 +332,8 @@ export function AdminPage() {
                       {application.status === 'approved' && application.workflowStep === 8 && application.withdrawalRequestId && (
                         <div className="mt-4 border-t border-white/8 pt-3">
                           {application.withdrawalAddress && <p className="text-[11px] text-secondary">{t('account.admin.workflow.disbursementAddress')} · {formatUsdc(application.amount)}<code className="mt-1 block break-all rounded bg-white/[0.04] p-2 text-[10px] text-primary">{application.withdrawalAddress}</code></p>}
-                          <button type="button" onClick={() => completeDisbursement(application)} disabled={busy} className="mt-3 h-9 rounded-[9px] bg-positive px-4 text-[12px] font-semibold text-ink-950 disabled:opacity-50">{t('account.admin.workflow.confirmDisbursement')}</button>
+                          <input value={disbursementReferences[application.id] ?? ''} onChange={e => setDisbursementReferences(refs => ({ ...refs, [application.id]: e.target.value }))} className="mt-3 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" placeholder={t('account.admin.disbursement.referencePlaceholder')} />
+                          <button type="button" onClick={() => completeDisbursement(application)} disabled={busy || (disbursementReferences[application.id]?.trim().length ?? 0) < 8} className="mt-3 h-9 rounded-[9px] bg-positive px-4 text-[12px] font-semibold text-ink-950 disabled:opacity-50">{t('account.admin.workflow.confirmDisbursement')}</button>
                         </div>
                       )}
                     </section>
@@ -337,6 +352,18 @@ export function AdminPage() {
                         {application.repaymentNote && <p className="mt-1 text-[12px] text-secondary">{application.repaymentNote}</p>}
                         <input className="mt-3 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" value={note} onChange={e => setNote(e.target.value)} placeholder={t('account.admin.repayment.note')} />
                         <div className="mt-3 flex gap-2"><button type="button" disabled={busy} onClick={() => resolveRepayment(application, 'confirmed')} className="h-9 rounded-[9px] bg-positive px-4 text-[12px] font-semibold text-ink-950 disabled:opacity-50">{t('account.admin.repayment.confirm')}</button><button type="button" disabled={busy} onClick={() => resolveRepayment(application, 'rejected')} className="h-9 rounded-[9px] border border-negative/30 px-4 text-[12px] font-semibold text-negative disabled:opacity-50">{t('account.admin.repayment.reject')}</button></div>
+                      </section>
+                    )}
+
+                    {application.collateralEvidence?.status === 'pending_review' && (
+                      <section className="mt-4 rounded-[12px] border border-amber-300/25 bg-amber-300/[0.04] p-4">
+                        <h4 className="text-[13px] font-semibold text-primary">{t('account.admin.collateral.title')}</h4>
+                        <p className="mt-2 text-[12px] text-secondary">{t('account.admin.collateral.units')}: {formatUnits(application.collateralEvidence.units)} {application.collateralSymbol}</p>
+                        <p className="mt-1 text-[12px] text-secondary">{t('account.admin.collateral.network')}: {application.collateralEvidence.network}</p>
+                        <p className="mt-1 break-all text-[12px] text-secondary">{t('account.admin.collateral.reference')}: {application.collateralEvidence.reference}</p>
+                        <label className="mt-3 block text-[11px] text-secondary">{t('account.admin.collateral.verifiedValue')}<input type="number" min="0" step="0.01" value={verifiedCollateralValues[application.id] ?? ''} onChange={e => setVerifiedCollateralValues(values => ({ ...values, [application.id]: e.target.value }))} className="mt-1 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" placeholder={formatUsdc(application.collateralRequired)} /></label>
+                        <input className="mt-3 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" value={note} onChange={e => setNote(e.target.value)} placeholder={t('account.admin.collateral.note')} />
+                        <div className="mt-3 flex gap-2"><button type="button" disabled={busy || !(Number(verifiedCollateralValues[application.id]) >= application.collateralRequired)} onClick={() => resolveCollateral(application, 'confirmed')} className="h-9 rounded-[9px] bg-positive px-4 text-[12px] font-semibold text-ink-950 disabled:opacity-50">{t('account.admin.collateral.confirm')}</button><button type="button" disabled={busy} onClick={() => resolveCollateral(application, 'rejected')} className="h-9 rounded-[9px] border border-negative/30 px-4 text-[12px] font-semibold text-negative disabled:opacity-50">{t('account.admin.collateral.reject')}</button></div>
                       </section>
                     )}
 

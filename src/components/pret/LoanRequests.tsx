@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   LOAN_WORKFLOW_KEYS,
   uploadLoanDocument,
+  submitLoanCollateralEvidence,
   type LoanApplication,
 } from '../../lib/loan-api'
 import { formatPercent, formatUsdc, formatUnits } from '../../lib/format'
@@ -15,18 +16,18 @@ import { useT } from '../../i18n'
 export function LoanRequests({
   applications,
   onChanged,
-  onDepositCollateral,
   onRequestWithdrawal,
   busy = false,
 }: {
   applications: LoanApplication[]
   onChanged: () => void
-  onDepositCollateral?: (loan: LoanApplication) => void
   onRequestWithdrawal?: (loan: LoanApplication) => void
   busy?: boolean
 }) {
   const [error, setError] = useState<string | null>(null)
   const [uploading, setUploading] = useState<string | null>(null)
+  const [collateralInputs, setCollateralInputs] = useState<Record<string, { units: string; network: string; reference: string }>>({})
+  const [collateralBusy, setCollateralBusy] = useState<string | null>(null)
 
   const t = useT()
 
@@ -41,6 +42,16 @@ export function LoanRequests({
     } finally {
       setUploading(null)
     }
+  }
+
+  const submitCollateralEvidence = async (application: LoanApplication) => {
+    const input = collateralInputs[application.id] ?? { units: String(application.collateralUnitsRequired), network: '', reference: '' }
+    setCollateralBusy(application.id); setError(null)
+    try {
+      await submitLoanCollateralEvidence(application.id, { units: Number(input.units), network: input.network, reference: input.reference })
+      onChanged()
+    } catch (e) { setError(e instanceof Error ? e.message : t('loan.requests.error.uploadFailed')) }
+    finally { setCollateralBusy(null) }
   }
 
   if (applications.length === 0) {
@@ -214,19 +225,19 @@ export function LoanRequests({
             )}
 
             {/* Actions */}
-            {application.status === 'approved' && application.workflowStep === 7 && !application.collateral && (
-              <button
-                type="button"
-                onClick={() => onDepositCollateral?.(application)}
-                disabled={busy}
-                className="mt-4 h-10 w-full rounded-[10px] bg-brand text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {t('loan.requests.action.depositCollateral', {
-                  amount: formatUsdc(application.collateralRequired),
-                  units: formatUnits(application.collateralUnitsRequired),
-                  symbol: application.collateralSymbol,
-                })}
-              </button>
+            {application.status === 'approved' && application.product === 'growth' && application.workflowStep === 7 && !application.collateral && (
+              <div className="mt-4 rounded-[12px] border border-white/8 bg-white/[0.02] p-4">
+                {application.collateralEvidence?.status === 'pending_review' ? <p className="text-[12px] leading-5 text-amber-300">{t('loan.requests.collateral.pending', { network: application.collateralEvidence.network, reference: application.collateralEvidence.reference })}</p> : <>
+                  <p className="text-[12px] leading-5 text-secondary">{t('loan.requests.collateral.instructions', { amount: formatUsdc(application.collateralRequired), units: formatUnits(application.collateralUnitsRequired), symbol: application.collateralSymbol })}<br /><a className="font-semibold text-brand-light underline" href="mailto:support@cryptoloan.it.com">support@cryptoloan.it.com</a></p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <input aria-label={t('loan.requests.collateral.units')} type="number" min="0" step="any" value={(collateralInputs[application.id] ?? { units: String(application.collateralUnitsRequired), network: '', reference: '' }).units} onChange={e => setCollateralInputs(v => ({ ...v, [application.id]: { ...(v[application.id] ?? { units: String(application.collateralUnitsRequired), network: '', reference: '' }), units: e.target.value } }))} placeholder={t('loan.requests.collateral.units')} className="h-10 rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" />
+                    <input aria-label={t('loan.requests.collateral.network')} value={(collateralInputs[application.id] ?? { units: '', network: '', reference: '' }).network} onChange={e => setCollateralInputs(v => ({ ...v, [application.id]: { ...(v[application.id] ?? { units: String(application.collateralUnitsRequired), network: '', reference: '' }), network: e.target.value } }))} placeholder={t('loan.requests.collateral.network')} className="h-10 rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" />
+                  </div>
+                  <input aria-label={t('loan.requests.collateral.reference')} value={(collateralInputs[application.id] ?? { units: '', network: '', reference: '' }).reference} onChange={e => setCollateralInputs(v => ({ ...v, [application.id]: { ...(v[application.id] ?? { units: String(application.collateralUnitsRequired), network: '', reference: '' }), reference: e.target.value } }))} placeholder={t('loan.requests.collateral.reference')} className="mt-2 h-10 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" />
+                  <button type="button" onClick={() => void submitCollateralEvidence(application)} disabled={busy || collateralBusy === application.id} className="mt-3 h-10 w-full rounded-[10px] bg-brand text-[13px] font-semibold text-primary disabled:opacity-50">{collateralBusy === application.id ? t('loan.requests.documents.uploading') : t('loan.requests.collateral.submit')}</button>
+                </>}
+                {application.collateralEvidence?.status === 'rejected' && <p className="mt-2 text-[12px] text-negative">{application.collateralEvidence.adminNote || t('loan.requests.collateral.rejected')}</p>}
+              </div>
             )}
 
             {application.status === 'approved' && application.product === 'starter' && application.workflowStep >= 8 && !application.withdrawalRequestId && onRequestWithdrawal && (

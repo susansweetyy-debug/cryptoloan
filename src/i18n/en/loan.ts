@@ -11,6 +11,13 @@ export const loan: Record<string, string> = {
   'loan.field.liquidationThreshold': 'Liquidation threshold',
   'loan.field.ltvMax': 'Max LTV',
   'loan.field.totalCost': 'Total cost of credit',
+  'loan.requests.collateral.instructions': 'Request the official deposit address from support before sending at least {units} {symbol} (estimated value {amount}). Enter the network and transaction reference; the admin verifies receipt before payout.',
+  'loan.requests.collateral.units': 'Amount transferred',
+  'loan.requests.collateral.network': 'Network (for example Ethereum)',
+  'loan.requests.collateral.reference': 'Transaction hash / reference',
+  'loan.requests.collateral.submit': 'Submit transfer for verification',
+  'loan.requests.collateral.pending': 'Transfer submitted on {network} ({reference}). Waiting for admin verification.',
+  'loan.requests.collateral.rejected': 'Transfer was not verified. Correct the details and submit the proof again.',
 
   /* Statuts d'un dossier */
   'loan.status.underReview': 'Under review',

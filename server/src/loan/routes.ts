@@ -14,7 +14,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer'
 import { env } from '../env.js'
 import { handle, sessionOf } from '../http.js'
-import { findSessionById, payoutView, requestLoanWithdrawal as createLoanWithdrawal, setPayoutSettings, type UserSession } from '../sessions.js'
+import { findSessionById, requestLoanWithdrawal as createLoanWithdrawal, setPayoutSettings, type UserSession } from '../sessions.js'
 import {
   activeLoanView,
   attachDocument,
@@ -23,7 +23,6 @@ import {
   creditProfile,
   createApplication,
   decideApplication,
-  depositCollateral,
   findApplication,
   findApplicationForSession,
   listApplications,
@@ -36,9 +35,12 @@ import {
   requestDocument,
   requestLoanWithdrawal,
   requestLoanRepayment,
+  requestCollateralEvidence,
   resolveLoanRepayment,
+  resolveCollateralEvidence,
 } from './applications.js'
 import { MAX_DOCUMENT_BYTES, readDocument, writeDocument } from './documents.js'
+import { clientPayoutView, loadPayoutProfile, savePayoutProfile } from './payout-profiles.js'
 import { LOAN_ASSETS, LOAN_LIMITS, quoteLoan } from './grid.js'
 
 /** Session de la requête : elle a déjà été résolue et rattachée au compte
@@ -57,13 +59,24 @@ const upload = multer({
 
 export const loanRouter = Router()
 
-loanRouter.get('/session', handle((req, res) => {
+loanRouter.get('/session', handle(async (req, res) => {
   const session = withSession(req, res)
-  res.json({ session: { payout: payoutView(session) } })
+  if (!session.account?.id) {
+    res.status(401).json({ error: 'Connectez-vous pour consulter les paramètres de versement.', code: 'AUTHENTICATION_REQUIRED' })
+    return
+  }
+  session.payout = await loadPayoutProfile(session.account.id)
+  res.json({ session: { payout: clientPayoutView(session.payout) } })
 }))
 
-loanRouter.get('/payout', handle((req, res) => {
-  res.json({ payout: payoutView(withSession(req, res)) })
+loanRouter.get('/payout', handle(async (req, res) => {
+  const session = withSession(req, res)
+  if (!session.account?.id) {
+    res.status(401).json({ error: 'Connectez-vous pour consulter les paramètres de versement.', code: 'AUTHENTICATION_REQUIRED' })
+    return
+  }
+  session.payout = await loadPayoutProfile(session.account.id)
+  res.json({ payout: clientPayoutView(session.payout) })
 }))
 
 loanRouter.get('/profile', handle((req, res) => {
@@ -75,9 +88,14 @@ loanRouter.get('/profile', handle((req, res) => {
   res.json({ profile: creditProfile(session.account.id) })
 }))
 
-loanRouter.put('/payout', handle((req, res) => {
+loanRouter.put('/payout', handle(async (req, res) => {
   const session = withSession(req, res)
+  if (!session.account?.id) {
+    res.status(401).json({ error: 'Connectez-vous pour enregistrer vos paramètres de versement.', code: 'AUTHENTICATION_REQUIRED' })
+    return
+  }
   const payout = setPayoutSettings(session, String(req.body?.address ?? ''), String(req.body?.password ?? ''))
+  await savePayoutProfile(session.account.id, session.payout)
   res.json({ payout })
 }))
 
@@ -158,7 +176,7 @@ loanRouter.post(
         mimeType: stored.mimeType,
         uploadedAt: Date.now(),
         storageKey: stored.storageKey,
-      })
+      }, session.account?.id)
     }
     await persistApplication(application)
     res.json({
@@ -208,7 +226,7 @@ loanRouter.post(
       mimeType: stored.mimeType,
       uploadedAt: Date.now(),
       storageKey: stored.storageKey,
-    })
+    }, session.account?.id)
     await persistApplication(updated)
 
     res.json({
@@ -223,13 +241,17 @@ loanRouter.post(
   '/applications/:id/collateral',
   handle(async (req, res) => {
     const session = withSession(req, res)
-    const result = depositCollateral(session, req.params.id, Number(req.body?.units))
-    await persistApplication(result.application)
-    res.json({
-      application: loanView(result.application),
-      collateral: result.collateral,
-      loan: activeLoanView(session.id, session.account?.id ?? null),
+    if (!session.account?.id) {
+      res.status(401).json({ error: 'Connectez-vous pour soumettre une preuve de garantie.', code: 'AUTHENTICATION_REQUIRED' })
+      return
+    }
+    const application = requestCollateralEvidence(session.id, session.account.id, req.params.id, {
+      units: Number(req.body?.units),
+      network: String(req.body?.network ?? ''),
+      reference: String(req.body?.reference ?? ''),
     })
+    await persistApplication(application)
+    res.json({ application: loanView(application), loan: activeLoanView(session.id, session.account.id) })
   }),
 )
 
@@ -238,10 +260,16 @@ loanRouter.post(
   '/applications/:id/withdrawal',
   handle(async (req, res) => {
     const session = withSession(req, res)
+    if (!session.account?.id) {
+      res.status(401).json({ error: 'Connectez-vous pour demander un versement.', code: 'AUTHENTICATION_REQUIRED' })
+      return
+    }
+    session.payout = await loadPayoutProfile(session.account.id)
     const result = requestLoanWithdrawal(
       session,
       req.params.id,
       (target, amount) => createLoanWithdrawal(target, amount, String(req.body?.password ?? ''), req.params.id),
+      session.account.id,
     )
     await persistApplication(result.application)
     res.json({
@@ -410,6 +438,7 @@ adminLoanRouter.post(
     const application = completeLoanDisbursement(
       req.params.id,
       String(req.body?.requestId ?? ''),
+      String(req.body?.transactionReference ?? ''),
     )
     await persistApplication(application)
     res.json({ application: loanView(application) })
@@ -427,6 +456,17 @@ adminLoanRouter.post('/applications/:id/repayment', handle(async (req, res) => {
     decision,
     typeof req.body?.note === 'string' ? req.body.note : undefined,
   )
+  await persistApplication(application)
+  res.json({ application: loanView(application) })
+}))
+
+adminLoanRouter.post('/applications/:id/collateral', handle(async (req, res) => {
+  const decision = req.body?.decision === 'confirmed' ? 'confirmed' : req.body?.decision === 'rejected' ? 'rejected' : null
+  if (!decision) {
+    res.status(400).json({ error: 'Choisissez de confirmer ou de refuser la preuve de garantie.', code: 'COLLATERAL_DECISION_INVALID' })
+    return
+  }
+  const application = resolveCollateralEvidence(req.params.id, decision, typeof req.body?.note === 'string' ? req.body.note : undefined, Number(req.body?.verifiedValueUsdc))
   await persistApplication(application)
   res.json({ application: loanView(application) })
 }))

@@ -15,13 +15,6 @@ export type UserSession = {
 }
 
 const TTL = 24 * 60 * 60 * 1000
-const wallet: Holding[] = [
-  { symbol: 'USDC', amount: 1_200, valueUsdc: 1_200, stable: true },
-  { symbol: 'USDT', amount: 600, valueUsdc: 600, stable: true },
-  { symbol: 'BTC', amount: 0.021, valueUsdc: 730 },
-  { symbol: 'ETH', amount: 0.35, valueUsdc: 470 },
-  { symbol: 'SOL', amount: 12, valueUsdc: 660 },
-]
 const sessions = new Map<string, UserSession>()
 const makeId = () => `cl_${Date.now().toString(36)}_${randomBytes(5).toString('hex')}`
 
@@ -29,7 +22,9 @@ export function createSession(): UserSession {
   const now = Date.now()
   const session: UserSession = {
     id: makeId(), createdAt: now, lastSeenAt: now, account: null,
-    wallet: wallet.map((item) => ({ ...item })),
+    // No demo funds: collateral is unavailable until a real custody/verification
+    // flow is configured for the account.
+    wallet: [],
     payout: { address: '', passwordHash: '', updatedAt: 0 }, requests: [],
   }
   sessions.set(session.id, session)

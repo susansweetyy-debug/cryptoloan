@@ -80,6 +80,15 @@ export type LoanCollateral = {
   depositedAt: number
 }
 
+export type LoanCollateralEvidence = {
+  units: number
+  network: string
+  reference: string
+  requestedAt: number
+  status: 'pending_review' | 'rejected' | 'confirmed'
+  adminNote: string | null
+}
+
 export type LoanApplication = {
   id: string
   sessionId: string
@@ -123,11 +132,13 @@ export type LoanApplication = {
   frozenAmount: number
   /** Garantie effectivement déposée. */
   collateral: LoanCollateral | null
+  collateralEvidence: LoanCollateralEvidence | null
   /** Le retrait est possible : approbation + garantie constituée. */
   withdrawalEnabled: boolean
   /** Demande de retrait en cours (montant réservé). */
   withdrawalRequestId: string | null
   withdrawalAddress: string | null
+  disbursementReference: string | null
   fundedAt: number | null
   dueAt: number | null
   repaymentStatus: RepaymentStatus
@@ -169,12 +180,21 @@ export async function loadPersistedApplications(): Promise<void> {
     app.creditLevelAtApplication ??= 1
     app.fundedAt ??= null
     app.dueAt ??= null
-    app.repaymentStatus ??= app.withdrawalRequestId ? 'not_funded' : 'not_funded'
+    app.disbursementReference ??= null
+    app.repaymentStatus ??= app.workflowStep >= 9 ? 'due' : 'not_funded'
+    if (app.workflowStep >= 9 && !app.fundedAt) {
+      app.fundedAt = app.updatedAt || app.createdAt
+      const due = new Date(app.fundedAt)
+      if (app.product === 'starter') due.setUTCDate(due.getUTCDate() + 7)
+      else due.setUTCMonth(due.getUTCMonth() + Math.max(1, app.months || 1))
+      app.dueAt ??= due.getTime()
+    }
     app.repaymentReference ??= null
     app.repaymentNote ??= null
     app.repaymentRequestedAt ??= null
     app.repaymentReviewedAt ??= null
     app.repaymentAdminNote ??= null
+    app.collateralEvidence ??= null
     for (const document of app.documents) {
       document.applicationStep ??= 3
       document.kind ??= 'additional'
@@ -378,9 +398,11 @@ export function createApplication(
     notifications: [],
     frozenAmount: 0,
     collateral: null,
+    collateralEvidence: null,
     withdrawalEnabled: false,
     withdrawalRequestId: null,
     withdrawalAddress: null,
+    disbursementReference: null,
     fundedAt: null,
     dueAt: null,
     repaymentStatus: 'not_funded',
@@ -539,9 +561,11 @@ export function loanView(app: LoanApplication) {
     notifications: app.notifications,
     frozenAmount: app.frozenAmount,
     collateral: app.collateral,
+    collateralEvidence: app.collateralEvidence,
     withdrawalEnabled: app.withdrawalEnabled,
     withdrawalRequestId: app.withdrawalRequestId,
     withdrawalAddress: app.withdrawalAddress,
+    disbursementReference: app.disbursementReference,
     fundedAt: app.fundedAt,
     dueAt: app.dueAt,
     amountDue: repaymentStatus === 'repaid' ? 0 : app.totalDue,
@@ -725,8 +749,9 @@ export function attachDocument(
   applicationId: string,
   slotId: string,
   file: { name: string; size: number; mimeType: string; uploadedAt: number; storageKey: string },
+  accountId?: string | null,
 ): LoanApplication {
-  const app = findApplicationForSession(session.id, applicationId)
+  const app = findApplicationForSession(session.id, applicationId, accountId)
   if (!app) {
     throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
   }
@@ -766,8 +791,9 @@ export function depositCollateral(
   session: UserSession,
   applicationId: string,
   units: number,
+  accountId?: string | null,
 ): { application: LoanApplication; collateral: LoanCollateral } {
-  const app = findApplicationForSession(session.id, applicationId)
+  const app = findApplicationForSession(session.id, applicationId, accountId)
   if (!app) {
     throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
   }
@@ -849,6 +875,59 @@ export function depositCollateral(
   return { application: app, collateral }
 }
 
+/** Client submits transfer evidence; collateral is not credited until an admin validates it. */
+export function requestCollateralEvidence(
+  sessionId: string,
+  accountId: string,
+  applicationId: string,
+  input: { units: number; network: string; reference: string },
+): LoanApplication {
+  const app = findApplicationForSession(sessionId, applicationId, accountId)
+  if (!app || app.accountId !== accountId) throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
+  if (app.status !== 'approved' || app.product !== 'growth' || app.workflowStep !== 7 || app.collateral) {
+    throw new LoanError('COLLATERAL_NOT_AVAILABLE', 'La validation de garantie n’est pas disponible à cette étape.', 409)
+  }
+  if (app.collateralEvidence?.status === 'pending_review') throw new LoanError('COLLATERAL_REVIEW_PENDING', 'Une preuve de garantie attend déjà la vérification de l’administration.', 409)
+  const asset = getAsset(app.collateralSymbol)
+  if (!asset) throw new LoanError('ASSET_UNKNOWN', 'Actif de garantie inconnu.', 400)
+  const units = Number(input.units)
+  const network = String(input.network ?? '').trim().slice(0, 80)
+  const reference = String(input.reference ?? '').trim().slice(0, 200)
+  if (!Number.isFinite(units) || units <= 0 || round2(units * asset.priceUsdc) < app.collateralRequired - 0.01) {
+    throw new LoanError('COLLATERAL_BELOW_REQUIREMENT', `La preuve doit couvrir au moins ${formatUsdc(app.collateralRequired)}.`, 400)
+  }
+  if (network.length < 2 || reference.length < 8) throw new LoanError('COLLATERAL_EVIDENCE_REQUIRED', 'Indiquez le réseau et la référence complète de transaction.', 400)
+  app.collateralEvidence = { units, network, reference, requestedAt: Date.now(), status: 'pending_review', adminNote: null }
+  track(app, `Preuve de garantie soumise — ${network} — ${reference}`)
+  notify(app, 'collateral', 'Preuve de garantie reçue', 'L’administration vérifiera la transaction avant de débloquer le versement du prêt.')
+  return app
+}
+
+export function resolveCollateralEvidence(applicationId: string, decision: 'confirmed' | 'rejected', adminNote?: string, verifiedValueUsdc?: number): LoanApplication {
+  const app = findApplication(applicationId)
+  if (!app?.collateralEvidence || app.collateralEvidence.status !== 'pending_review') throw new LoanError('COLLATERAL_REVIEW_NOT_PENDING', 'Aucune preuve de garantie en attente.', 409)
+  const asset = getAsset(app.collateralSymbol)
+  if (!asset) throw new LoanError('ASSET_UNKNOWN', 'Actif de garantie inconnu.', 400)
+  app.collateralEvidence.adminNote = String(adminNote ?? '').trim().slice(0, 600) || null
+  if (decision === 'confirmed') {
+    const units = app.collateralEvidence.units
+    const valueUsdc = round2(Number(verifiedValueUsdc))
+    if (!Number.isFinite(valueUsdc) || valueUsdc <= 0) throw new LoanError('COLLATERAL_VALUE_REQUIRED', 'Saisissez la valeur USDC vérifiée de la transaction avant confirmation.', 400)
+    if (valueUsdc < app.collateralRequired - 0.01) throw new LoanError('COLLATERAL_BELOW_REQUIREMENT', 'La valeur vérifiée ne couvre pas la garantie exigée.', 409)
+    app.collateralEvidence.status = decision
+    app.collateral = { symbol: asset.symbol, units, valueUsdc, unitPrice: round2(valueUsdc / units), depositedAt: Date.now() }
+    app.workflowStep = 8
+    app.withdrawalEnabled = true
+    track(app, 'Garantie confirmée par l’administration')
+    notify(app, 'collateral', 'Garantie vérifiée', 'Votre transfert a été validé. Vous pouvez maintenant demander le versement du prêt.')
+  } else {
+    app.collateralEvidence.status = decision
+    track(app, 'Preuve de garantie refusée par l’administration')
+    notify(app, 'collateral', 'Preuve de garantie à corriger', app.collateralEvidence.adminNote || 'La transaction n’a pas pu être confirmée. Vérifiez le réseau et la référence puis soumettez une nouvelle preuve.')
+  }
+  return app
+}
+
 /* ── Retrait ───────────────────────────────────────────────────────── */
 
 /**
@@ -863,8 +942,9 @@ export function requestLoanWithdrawal(
   session: UserSession,
   applicationId: string,
   makeRequest: (session: UserSession, amount: number) => PaymentRequest,
+  accountId?: string | null,
 ): { application: LoanApplication; request: PaymentRequest } {
-  const app = findApplicationForSession(session.id, applicationId)
+  const app = findApplicationForSession(session.id, applicationId, accountId)
   if (!app) {
     throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
   }
@@ -960,6 +1040,7 @@ export function completeWorkflowStep(
 export function completeLoanDisbursement(
   applicationId: string,
   requestId: string,
+  transactionReference: string,
 ): LoanApplication {
   const app = findApplication(applicationId)
   if (!app) throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
@@ -971,8 +1052,11 @@ export function completeLoanDisbursement(
     throw new LoanError('DISBURSEMENT_NOT_CONFIRMED', 'Une demande de retrait valide doit exister avant de clôturer le parcours.', 409)
   }
   if (app.workflowStep !== 9) {
+    const cleanReference = String(transactionReference ?? '').trim().slice(0, 200)
+    if (cleanReference.length < 8) throw new LoanError('DISBURSEMENT_REFERENCE_REQUIRED', 'Enregistrez la référence de transaction du versement avant de le confirmer.', 400)
     app.workflowStep = 9
     app.fundedAt = Date.now()
+    app.disbursementReference = cleanReference
     const due = new Date(app.fundedAt)
     if (app.product === 'starter') due.setUTCDate(due.getUTCDate() + 7)
     else due.setUTCMonth(due.getUTCMonth() + app.months)
