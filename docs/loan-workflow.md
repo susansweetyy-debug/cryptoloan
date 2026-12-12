@@ -91,15 +91,13 @@ un blocage.
 | GET | `/api/admin/loan/documents/:documentId` | Téléchargement d'une pièce |
 | GET | `/api/admin/loan/sessions/:sessionId` | Vue « ligne Prêt » d'une session |
 
-Les dépôts et retraits en attente se traitent avec la route existante :
+Les demandes de décaissement du prêt se clôturent après envoi effectif des fonds :
 
 ```
-POST /api/admin/game/request { sessionId, requestId, status: "approved" | "rejected" }
+POST /api/admin/loan/applications/:id/disbursement { requestId }
 ```
 
-Un refus de retrait de prêt **restitue** le montant gelé sur la ligne « Prêt »
-(il ne retourne pas au solde de jeu) ; un refus de retrait de jeu restitue le
-solde de jeu, comme avant.
+Les paramètres de versement sont gérés par le client via `GET/PUT /api/loan/payout`.
 
 ## 5. Back-office
 

@@ -3,7 +3,6 @@ export const common: Record<string, string> = {
   /* Navigation */
   'nav.discover': 'Discover',
   'nav.loan': 'Crypto loan',
-  'nav.games': 'Games',
   'nav.login': 'Log in',
   'nav.signup': 'Sign up',
   'nav.request': 'Apply for a loan',
@@ -18,7 +17,6 @@ export const common: Record<string, string> = {
   'nav.contact': 'Contact us',
   'nav.settings': 'Settings',
   'nav.editProfile': 'Edit profile',
-  'nav.funds': 'My funds',
   'nav.discover.heading': 'Understand the loan',
   'nav.discover.how': 'How it works',
   'nav.discover.rates': 'Rates and collateral',
@@ -36,7 +34,6 @@ export const common: Record<string, string> = {
   'footer.link.how': 'How it works',
   'footer.link.faq': 'Frequently asked questions',
   'footer.link.home': 'Home',
-  'footer.link.games': 'Games',
   'footer.language': 'Language',
   'footer.unit': 'USDC',
   'footer.tagline': 'Your crypto as collateral. Your loan, crystal clear.',

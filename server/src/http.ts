@@ -1,7 +1,7 @@
 /**
  * Utilitaires HTTP partagés par les routes.
  *
- * La session de jeu est identifiée par un cookie `cl_session`. Si la requête
+ * La session applicative est identifiée par un cookie `cl_session`. Si la requête
  * porte aussi un jeton Supabase valide, le compte est lié à cette session :
  * les demandes de prêt suivent alors le compte, et pas seulement le navigateur.
  */
@@ -9,9 +9,8 @@
 import type { Request, Response, NextFunction } from 'express'
 import { env } from './env.js'
 import { readBearerToken, verifyAccessToken } from './account.js'
-import { GameError } from './game/engine.js'
-import { PaymentError } from './game/payments.js'
-import { bindAccount, ensureSession, unbindAccount, type GameSession } from './game/sessions.js'
+import { bindAccount, ensureSession, unbindAccount, type UserSession } from './sessions.js'
+import { PayoutError } from './sessions.js'
 import { DocumentError } from './loan/documents.js'
 import { LoanError } from './loan/grid.js'
 
@@ -32,8 +31,8 @@ export function readCookie(req: Request, name: string): string | undefined {
  * Session de la requête (créée si nécessaire) et, le cas échéant, compte
  * authentifié rattaché à cette session.
  */
-export async function withSession(req: Request, res: Response): Promise<GameSession> {
-  const existing = res.locals.session as GameSession | undefined
+export async function withSession(req: Request, res: Response): Promise<UserSession> {
+  const existing = res.locals.session as UserSession | undefined
   if (existing) return existing
 
   const session = ensureSession(readCookie(req, SESSION_COOKIE))
@@ -64,8 +63,8 @@ export async function withSession(req: Request, res: Response): Promise<GameSess
  * Session déjà résolue par le middleware : aucune vérification réseau ici.
  * Le repli sert aux routes qui n'ont pas passé par le middleware.
  */
-export function sessionOf(req: Request, res: Response): GameSession {
-  const existing = res.locals.session as GameSession | undefined
+export function sessionOf(req: Request, res: Response): UserSession {
+  const existing = res.locals.session as UserSession | undefined
   if (existing) return existing
 
   const session = ensureSession(readCookie(req, SESSION_COOKIE))
@@ -90,8 +89,7 @@ export function handle(fn: (req: Request, res: Response) => void | Promise<void>
       .then(() => fn(req, res))
       .catch((error) => {
         if (
-          error instanceof GameError ||
-          error instanceof PaymentError ||
+          error instanceof PayoutError ||
           error instanceof LoanError ||
           error instanceof DocumentError
         ) {

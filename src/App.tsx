@@ -6,7 +6,6 @@ import { HomePage } from './pages/HomePage'
 import { LoanPage } from './pages/LoanPage'
 import { LoanApplicationPage } from './pages/LoanApplicationPage'
 import { AdminPage } from './pages/AdminPage'
-import { GamePage } from './pages/GamePage'
 import { SignupPage } from './pages/SignupPage'
 import { LoginPage } from './pages/LoginPage'
 import { AccountPage } from './pages/AccountPage'
@@ -46,7 +45,6 @@ export default function App() {
           <Route path="/compte" element={<AccountPage />} />
           <Route path="/reglages" element={<SettingsPage />} />
           <Route path="/admin" element={<AdminPage />} />
-          <Route path="/jeux" element={<GamePage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </main>

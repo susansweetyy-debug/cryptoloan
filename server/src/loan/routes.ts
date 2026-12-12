@@ -14,13 +14,13 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import multer from 'multer'
 import { env } from '../env.js'
 import { handle, sessionOf } from '../http.js'
-import { requestWithdrawal } from '../game/payments.js'
-import { findSessionById, type GameSession } from '../game/sessions.js'
+import { findSessionById, payoutView, requestLoanWithdrawal as createLoanWithdrawal, setPayoutSettings, type UserSession } from '../sessions.js'
 import {
   activeLoanView,
   attachDocument,
   completeLoanDisbursement,
   completeWorkflowStep,
+  creditProfile,
   createApplication,
   decideApplication,
   depositCollateral,
@@ -30,17 +30,20 @@ import {
   listApplicationsFor,
   listAllApplications,
   loanView,
+  loanAccountSummary,
   markNotificationsRead,
   persistApplication,
   requestDocument,
   requestLoanWithdrawal,
+  requestLoanRepayment,
+  resolveLoanRepayment,
 } from './applications.js'
 import { MAX_DOCUMENT_BYTES, readDocument, writeDocument } from './documents.js'
 import { LOAN_ASSETS, LOAN_LIMITS, quoteLoan } from './grid.js'
 
 /** Session de la requête : elle a déjà été résolue et rattachée au compte
  *  authentifié par le middleware de `server/src/index.ts`. */
-function withSession(req: Request, res: Response): GameSession {
+function withSession(req: Request, res: Response): UserSession {
   return sessionOf(req, res)
 }
 
@@ -53,6 +56,30 @@ const upload = multer({
 /* ── Espace joueur ──────────────────────────────────────────────── */
 
 export const loanRouter = Router()
+
+loanRouter.get('/session', handle((req, res) => {
+  const session = withSession(req, res)
+  res.json({ session: { payout: payoutView(session) } })
+}))
+
+loanRouter.get('/payout', handle((req, res) => {
+  res.json({ payout: payoutView(withSession(req, res)) })
+}))
+
+loanRouter.get('/profile', handle((req, res) => {
+  const session = withSession(req, res)
+  if (!session.account?.id) {
+    res.status(401).json({ error: 'Connectez-vous pour consulter votre profil de crédit.', code: 'AUTHENTICATION_REQUIRED' })
+    return
+  }
+  res.json({ profile: creditProfile(session.account.id) })
+}))
+
+loanRouter.put('/payout', handle((req, res) => {
+  const session = withSession(req, res)
+  const payout = setPayoutSettings(session, String(req.body?.address ?? ''), String(req.body?.password ?? ''))
+  res.json({ payout })
+}))
 
 /** Grille de prêt : les mêmes valeurs que le simulateur du front. */
 loanRouter.get(
@@ -71,9 +98,10 @@ loanRouter.get(
     const records = listApplicationsFor(session.id, accountId)
     const applications = records.map(loanView)
     const loan = activeLoanView(session.id, accountId)
+    const account = accountId ? loanAccountSummary(session.id, accountId) : null
     const unread = markNotificationsRead(session.id, accountId)
     await Promise.all(records.map(persistApplication))
-    res.json({ applications, loan, unread })
+    res.json({ applications, loan, unread, account })
   }),
 )
 
@@ -213,11 +241,7 @@ loanRouter.post(
     const result = requestLoanWithdrawal(
       session,
       req.params.id,
-      (target, amount) =>
-        requestWithdrawal(target, amount, String(req.body?.password ?? ''), {
-          source: 'loan',
-          loanApplicationId: req.params.id,
-        }),
+      (target, amount) => createLoanWithdrawal(target, amount, String(req.body?.password ?? ''), req.params.id),
     )
     await persistApplication(result.application)
     res.json({
@@ -227,6 +251,23 @@ loanRouter.post(
     })
   }),
 )
+
+loanRouter.post('/applications/:id/repayment', handle(async (req, res) => {
+  const session = withSession(req, res)
+  if (!session.account?.id) {
+    res.status(401).json({ error: 'Connectez-vous pour enregistrer un remboursement.', code: 'AUTHENTICATION_REQUIRED' })
+    return
+  }
+  const application = requestLoanRepayment(
+    session.id,
+    session.account.id,
+    req.params.id,
+    String(req.body?.reference ?? ''),
+    typeof req.body?.note === 'string' ? req.body.note : undefined,
+  )
+  await persistApplication(application)
+  res.json({ application: loanView(application), account: loanAccountSummary(session.id, session.account.id) })
+}))
 
 /** Téléchargement d'une pièce : le client voit ses propres documents. */
 loanRouter.get(
@@ -301,7 +342,6 @@ adminLoanRouter.get(
           : null,
         client: session
           ? {
-              balance: Math.round(session.balance * 100) / 100,
               wallet: session.wallet.map((h) => ({ symbol: h.symbol, valueUsdc: h.valueUsdc })),
             }
           : null,
@@ -375,6 +415,21 @@ adminLoanRouter.post(
     res.json({ application: loanView(application) })
   }),
 )
+
+adminLoanRouter.post('/applications/:id/repayment', handle(async (req, res) => {
+  const decision = req.body?.decision === 'confirmed' ? 'confirmed' : req.body?.decision === 'rejected' ? 'rejected' : null
+  if (!decision) {
+    res.status(400).json({ error: 'Choisissez de confirmer ou de refuser le remboursement.', code: 'REPAYMENT_DECISION_INVALID' })
+    return
+  }
+  const application = resolveLoanRepayment(
+    req.params.id,
+    decision,
+    typeof req.body?.note === 'string' ? req.body.note : undefined,
+  )
+  await persistApplication(application)
+  res.json({ application: loanView(application) })
+}))
 
 /** Téléchargement d'une pièce par l'administration. */
 adminLoanRouter.get(

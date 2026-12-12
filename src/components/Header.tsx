@@ -6,7 +6,6 @@ import { useAuth } from '../lib/auth'
 import { useT } from '../i18n'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { ProfileMenu } from './ProfileMenu'
-import { SupportModal } from './SupportModal'
 
 function MenuIcon({ open }: { open: boolean }) {
   return (
@@ -30,7 +29,6 @@ const iconBg: Record<string, string> = {
 export function Header() {
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [supportOpen, setSupportOpen] = useState(false)
   const location = useLocation()
   const { user, loading, signOut } = useAuth()
   const t = useT()
@@ -91,7 +89,7 @@ export function Header() {
           {/* right: language, profile menu and loan CTA */}
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
-            <ProfileMenu onContact={() => setSupportOpen(true)} />
+            <ProfileMenu onContact={() => { window.location.href = 'mailto:support@cryptoloan.it.com' }} />
             {loading ? null : !user ? (
               <>
                 <Link to="/connexion" className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex">
@@ -216,16 +214,13 @@ export function Header() {
                 <Link to="/compte#profile" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
                   {t('nav.editProfile')}
                 </Link>
-                <Link to="/compte#funds" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
-                  {t('nav.funds')}
-                </Link>
                 <Link to="/reglages" onClick={() => setMobileOpen(false)} className="mt-2 flex h-10 items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary">
                   {t('nav.settings')}
                 </Link>
                 <button
                   onClick={() => {
                     setMobileOpen(false)
-                    setSupportOpen(true)
+                    window.location.href = 'mailto:support@cryptoloan.it.com'
                   }}
                   className="mt-2 flex h-10 w-full items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary"
                 >
@@ -255,7 +250,6 @@ export function Header() {
         </div>
       )}
 
-      <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
     </header>
   )
 }

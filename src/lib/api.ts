@@ -24,7 +24,7 @@ type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   token?: string
-  /** Nécessaire pour le cookie de session du jeu. */
+  /** Nécessaire pour le cookie de session applicative. */
   credentials?: RequestCredentials
   /** Envoi multipart : le Content-Type est laissé au navigateur. */
   form?: FormData
@@ -37,7 +37,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   // Le jeton explicite prime sur celui de la session Supabase. L'appel
   // attend la session : sans jeton, le serveur ne pourrait pas rattacher la
-  // session de jeu au compte connecté.
+  // session applicative au compte connecté.
   const bearer = token ?? (await getSessionToken())
 
   const response = await fetch(`${baseUrl}${path}`, {

@@ -31,7 +31,7 @@ export function LoginPage() {
       if (signInError) throw signInError
 
       // La session est adoptée tout de suite : l'API rattache la session de
-      // jeu au compte dès la première requête.
+      // session applicative au compte dès la première requête.
       adopt(data.session)
       navigate('/compte', { replace: true })
     } catch (signInError) {

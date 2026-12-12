@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { formatUsdc, formatToken } from '../lib/format'
-import { fetchLoanApplications, type LoanApplication, type LoanStatus } from '../lib/loan-api'
-import { FundsPanel } from '../components/game/FundsPanel'
+import { fetchLoanApplications, type LoanAccountSummary, type LoanApplication, type LoanStatus } from '../lib/loan-api'
+import { LoanAccount } from '../components/loan/LoanAccount'
 import { useT } from '../i18n'
 
 /** Libellé et couleur d'un état de demande. */
@@ -64,8 +64,9 @@ export function AccountPage() {
   const { user, loading } = useAuth()
   const t = useT()
   const [applications, setApplications] = useState<LoanApplication[]>([])
-  const [loan, setLoan] = useState<LoanApplication | null>(null)
+  const [loanAccount, setLoanAccount] = useState<LoanAccountSummary | null>(null)
   const [loanError, setLoanError] = useState('')
+  const [refreshToken, setRefreshToken] = useState(0)
 
   useEffect(() => {
     if (!user) return
@@ -74,7 +75,7 @@ export function AccountPage() {
       .then((payload) => {
         if (!active) return
         setApplications(payload.applications)
-        setLoan(payload.loan)
+        setLoanAccount(payload.account)
       })
       .catch((error: unknown) => {
         if (!active) return
@@ -83,7 +84,7 @@ export function AccountPage() {
     return () => {
       active = false
     }
-  }, [user])
+  }, [user, refreshToken])
 
   if (loading) {
     return (
@@ -158,22 +159,10 @@ export function AccountPage() {
             >
               {t('nav.settings')}
             </Link>
-            <Link
-              to="/compte#funds"
-              className="inline-flex h-10 items-center justify-center rounded-[10px] bg-brand px-4 text-[14px] font-semibold text-primary transition-opacity hover:opacity-90"
-            >
-              {t('settings.funds.link')}
-            </Link>
           </div>
         </section>
 
-        <section id="funds" className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
-          <h2 className="text-[18px] font-semibold text-primary">{t('settings.funds.title')}</h2>
-          <p className="mt-2 text-[13px] text-secondary">{t('settings.funds.hint')}</p>
-          <div className="mt-5">
-            <FundsPanel />
-          </div>
-        </section>
+        <LoanAccount account={loanAccount} onChanged={() => setRefreshToken((value) => value + 1)} />
 
         <section className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -182,22 +171,6 @@ export function AccountPage() {
               {t('account.applications.newRequest')}
             </Link>
           </div>
-
-          {loan && (
-            <div className="mt-5 rounded-[12px] border border-brand/30 bg-brand/[0.06] p-4">
-              <p className="text-[13px] font-semibold text-brand-light">{t('account.loan.title')}</p>
-              <p className="mt-1 text-[15px] font-semibold text-primary">
-                {formatUsdc(loan.frozenAmount)}{' '}
-                <span className="text-secondary">{t('account.loan.creditedAndFrozen')}</span>
-              </p>
-              <p className="mt-1 text-[13px] text-secondary">
-                {t('account.loan.summary', { monthly: formatUsdc(loan.monthly), apr: loan.apr })}{' · '}
-                {loan.collateral
-                  ? t('account.loan.collateralDeposited', { value: formatUsdc(loan.collateral.valueUsdc) })
-                  : t('account.loan.collateralPending')}
-              </p>
-            </div>
-          )}
 
           {loanError && <p className="mt-4 text-[13px] text-negative">{t(loanError)}</p>}
 

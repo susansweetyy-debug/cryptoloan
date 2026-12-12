@@ -2,8 +2,8 @@
  * Compte authentifié (Supabase Auth).
  *
  * Le front détient le jeton d'accès Supabase ; l'API le vérifie avant de
- * lier un compte à la session de jeu. Une session non authentifiée reste
- * utilisable : le client peut jouer et demander un prêt sans compte, mais dès
+ * lier un compte à la session applicative. Une session non authentifiée reste
+ * utilisable pour les aperçus, mais les demandes de prêt exigent un compte ; dès
  * qu'il se connecte, la session porte son identité.
  */
 

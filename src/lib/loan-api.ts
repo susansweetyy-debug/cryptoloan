@@ -1,14 +1,51 @@
 /**
  * Client du module de prêt.
  *
- * Comme pour le jeu, toute la logique est côté serveur : le front remplit
+ * Toute la logique est côté serveur : le front remplit
  * le formulaire, dépose les pièces, dépose la garantie et demande le
  * retrait. Les montants affichés (mensualité, APR, garantie exigée) sont
  * ceux renvoyés par le serveur.
  */
 import { apiFetch } from './api'
 
+export type LoanPayout = { address: string; configured: boolean; updatedAt: number }
+export type LoanSessionState = { payout: LoanPayout }
+export async function fetchLoanSession(): Promise<LoanSessionState> {
+  const { session } = await apiFetch<{ session: LoanSessionState }>('/api/loan/session', { credentials: 'include' })
+  return session
+}
+export async function saveLoanPayout(address: string, password: string): Promise<LoanPayout> {
+  const { payout } = await apiFetch<{ payout: LoanPayout }>('/api/loan/payout', {
+    credentials: 'include', method: 'PUT', body: { address, password },
+  })
+  return payout
+}
+
 export type LoanStatus = 'submitted' | 'needs_documents' | 'approved' | 'rejected'
+export type LoanProduct = 'starter' | 'growth'
+export type LoanRepaymentStatus = 'not_funded' | 'due' | 'pending_review' | 'rejected' | 'repaid' | 'overdue'
+export type LoanCreditProfile = {
+  level: 1 | 2 | 3 | 4
+  product: LoanProduct
+  minAmount: number
+  maxAmount: number
+  repaidLoans: number
+  canApply: boolean
+  activeApplicationId: string | null
+}
+export type LoanAccountSummary = {
+  availableBalance: number
+  pendingPayout: number
+  creditLevel: number
+  creditLimit: number
+  repaidLoans: number
+  canApply: boolean
+  activeLoan: LoanApplication | null
+}
+export async function fetchLoanCreditProfile(): Promise<LoanCreditProfile> {
+  const { profile } = await apiFetch<{ profile: LoanCreditProfile }>('/api/loan/profile', { credentials: 'include' })
+  return profile
+}
 export type LoanApplicationStep = 1 | 2 | 3
 export type LoanApplicant = {
   fullName: string
@@ -66,6 +103,8 @@ export type LoanCollateral = {
 
 export type LoanApplication = {
   id: string
+  product: LoanProduct
+  creditLevelAtApplication: number
   applicant: LoanApplicant
   amount: number
   months: number
@@ -91,6 +130,15 @@ export type LoanApplication = {
   withdrawalEnabled: boolean
   withdrawalRequestId: string | null
   withdrawalAddress: string | null
+  fundedAt: number | null
+  dueAt: number | null
+  amountDue: number
+  repaymentStatus: LoanRepaymentStatus
+  repaymentReference: string | null
+  repaymentNote: string | null
+  repaymentRequestedAt: number | null
+  repaymentReviewedAt: number | null
+  repaymentAdminNote: string | null
   createdAt: number
   updatedAt: number
   decidedAt?: number
@@ -111,8 +159,19 @@ export async function fetchLoanApplications(): Promise<{
   applications: LoanApplication[]
   loan: LoanApplication | null
   unread: number
+  account: LoanAccountSummary | null
 }> {
   return apiFetch('/api/loan/applications', { credentials: 'include' })
+}
+
+export async function submitLoanRepayment(
+  applicationId: string,
+  reference: string,
+  note = '',
+): Promise<{ application: LoanApplication; account: LoanAccountSummary }> {
+  return apiFetch(`/api/loan/applications/${applicationId}/repayment`, {
+    method: 'POST', credentials: 'include', body: { reference, note },
+  })
 }
 
 /** Envoie la demande : le client remplit puis confirme en une seule fois. */
@@ -184,7 +243,7 @@ export async function requestLoanWithdrawal(
 
 export type AdminLoanApplication = LoanApplication & {
   sessionId: string
-  client: { balance: number; wallet: { symbol: string; valueUsdc: number }[] } | null
+  client: { wallet: { symbol: string; valueUsdc: number }[] } | null
 }
 
 export async function fetchAdminLoans(adminKey: string): Promise<{
@@ -249,6 +308,17 @@ export async function completeAdminLoanDisbursement(
     method: 'POST',
     headers: { 'x-admin-key': adminKey },
     body: { sessionId, requestId },
+  })
+}
+
+export async function resolveAdminLoanRepayment(
+  adminKey: string,
+  applicationId: string,
+  decision: 'confirmed' | 'rejected',
+  note = '',
+): Promise<{ application: LoanApplication }> {
+  return apiFetch(`/api/admin/loan/applications/${applicationId}/repayment`, {
+    method: 'POST', headers: { 'x-admin-key': adminKey }, body: { decision, note },
   })
 }
 

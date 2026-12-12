@@ -3,7 +3,7 @@
  *
  * Cryptoloan est une plateforme crypto : l'unité de référence est le USDC,
  * un stablecoin, et non une devise fiduciaire. Tous les montants affichés —
- * prix de marché, montants empruntés, soldes de jeu — sont donc exprimés en
+ * prix de marché et montants empruntés sont donc exprimés en
  * USDC, avec le nombre de décimales utile à un stablecoin.
  *
  * Le format suit la langue active (anglais par défaut) : un même montant ne

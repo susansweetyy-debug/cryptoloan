@@ -4,12 +4,9 @@ import helmet from 'helmet'
 import { allowedOrigins, env } from './env.js'
 import { withSession } from './http.js'
 import { supabase } from './supabase.js'
-import { adminRouter, gameRouter } from './game/routes.js'
 import { adminLoanRouter, loanRouter } from './loan/routes.js'
 import { loadPersistedApplications } from './loan/applications.js'
-import { sweepSessions } from './game/sessions.js'
-import { loadPersistedGameConfig } from './game/config.js'
-import { persistRegisteredCatalog } from './game/catalog.js'
+import { sweepSessions } from './sessions.js'
 
 const app = express()
 
@@ -68,15 +65,13 @@ app.get('/health', async (_req, res) => {
  * fois, et le compte du client est rattaché à elle si la requête porte un
  * jeton d'accès Supabase valide. Les routes lisent ensuite la session résolue.
  */
-app.use(['/api/game', '/api/loan'], (req, res, next) => {
+app.use('/api/loan', (req, res, next) => {
   withSession(req, res).then(
     () => next(),
     (error) => next(error),
   )
 })
 
-app.use('/api/game', gameRouter)
-app.use('/api/admin', adminRouter)
 app.use('/api/loan', loanRouter)
 app.use('/api/admin/loan', adminLoanRouter)
 
@@ -84,14 +79,14 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Route inconnue' })
 })
 
-// Purge périodique des sessions de jeu expirées.
+// Purge périodique des sessions applicatives expirées.
 const sweeper = setInterval(() => {
   sweepSessions()
 }, 15 * 60 * 1000)
 sweeper.unref?.()
 
 const port = env.PORT
-Promise.all([loadPersistedGameConfig(), persistRegisteredCatalog(), loadPersistedApplications()])
+Promise.all([loadPersistedApplications()])
   .then(() => {
     app.listen(port, () => {
       console.log(`cryptoloan-api à l'écoute sur le port ${port}`)

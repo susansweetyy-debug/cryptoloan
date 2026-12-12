@@ -1,6 +1,5 @@
 import { Hero } from '../components/Hero'
 import { TrustStrip } from '../components/TrustStrip'
-import { AppSection } from '../components/AppSection'
 
 /**
  * Accueil volontairement compact : le déroulé de la demande, la grille des
@@ -12,7 +11,6 @@ export function HomePage() {
     <>
       <Hero />
       <TrustStrip />
-      <AppSection />
     </>
   )
 }

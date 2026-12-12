@@ -83,9 +83,6 @@ export function ProfileMenu({ onContact }: { onContact: () => void }) {
           <Link to="/compte#profile" onClick={() => setOpen(false)} className={itemClass} role="menuitem">
             {t('nav.editProfile')}
           </Link>
-          <Link to="/compte#funds" onClick={() => setOpen(false)} className={itemClass} role="menuitem">
-            {t('nav.funds')}
-          </Link>
           <Link to="/reglages" onClick={() => setOpen(false)} className={itemClass} role="menuitem">
             {t('nav.settings')}
           </Link>

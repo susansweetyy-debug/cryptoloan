@@ -233,4 +233,16 @@ export const loan: Record<string, string> = {
   'loan.requests.action.requestWithdrawal': 'Solicitar el retiro ({amount})',
   'loan.requests.collateralReady':
     'Garantía depositada: {amount} ({units} {symbol}). El retiro del importe del préstamo ya está disponible.',
+  'loan.payout.title': 'Datos de desembolso del préstamo',
+  'loan.payout.intro': 'Indique la cartera para recibir préstamos aprobados y una contraseña para autorizar cada solicitud.',
+  'loan.payout.address': 'Dirección de la cartera',
+  'loan.payout.addressPlaceholder': 'Dirección de destino',
+  'loan.payout.password': 'Contraseña de retiro',
+  'loan.payout.passwordPlaceholder': 'Al menos 8 caracteres',
+  'loan.payout.saving': 'Guardando…',
+  'loan.payout.save': 'Guardar configuración',
+  'loan.payout.update': 'Actualizar configuración',
+  'loan.payout.saved': 'Configuración de pago guardada.',
+  'loan.payout.saveError': 'No se pudo guardar la configuración.',
+  'loan.payout.loadError': 'No se pudo cargar la configuración.',
 }

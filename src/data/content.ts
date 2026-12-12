@@ -40,7 +40,6 @@ export const nav: NavItem[] = [
     ],
   },
   { labelKey: 'nav.loan', href: '/pret/demande' },
-  { labelKey: 'nav.games', href: '/jeux' },
 ]
 
 export type Faq = {

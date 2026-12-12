@@ -286,4 +286,16 @@ export const loan: Record<string, string> = {
   'loan.requests.action.requestWithdrawal': 'Demander le retrait ({amount})',
   'loan.requests.collateralReady':
     'Garantie déposée : {amount} ({units} {symbol}). Le retrait du montant du prêt est désormais possible.',
+  'loan.payout.title': 'Paramètres de versement du prêt',
+  'loan.payout.intro': 'Indiquez le portefeuille destiné au versement du prêt approuvé et un mot de passe pour autoriser chaque demande.',
+  'loan.payout.address': 'Adresse du portefeuille',
+  'loan.payout.addressPlaceholder': 'Adresse de destination',
+  'loan.payout.password': 'Mot de passe de retrait',
+  'loan.payout.passwordPlaceholder': 'Au moins 8 caractères',
+  'loan.payout.saving': 'Enregistrement…',
+  'loan.payout.save': 'Enregistrer les paramètres',
+  'loan.payout.update': 'Mettre à jour les paramètres',
+  'loan.payout.saved': 'Paramètres de versement enregistrés.',
+  'loan.payout.saveError': 'Impossible d’enregistrer les paramètres.',
+  'loan.payout.loadError': 'Impossible de charger les paramètres.',
 }

@@ -241,4 +241,16 @@ export const loan: Record<string, string> = {
   'loan.requests.action.requestWithdrawal': 'Auszahlung beantragen ({amount})',
   'loan.requests.collateralReady':
     'Sicherheit hinterlegt: {amount} ({units} {symbol}). Die Auszahlung des Kreditbetrags ist jetzt möglich.',
+  'loan.payout.title': 'Kreditauszahlung',
+  'loan.payout.intro': 'Geben Sie die Wallet-Adresse für genehmigte Kreditauszahlungen und ein Passwort zur Bestätigung jeder Anfrage an.',
+  'loan.payout.address': 'Wallet-Adresse',
+  'loan.payout.addressPlaceholder': 'Zieladresse',
+  'loan.payout.password': 'Auszahlungspasswort',
+  'loan.payout.passwordPlaceholder': 'Mindestens 8 Zeichen',
+  'loan.payout.saving': 'Wird gespeichert…',
+  'loan.payout.save': 'Einstellungen speichern',
+  'loan.payout.update': 'Einstellungen aktualisieren',
+  'loan.payout.saved': 'Auszahlungseinstellungen gespeichert.',
+  'loan.payout.saveError': 'Einstellungen konnten nicht gespeichert werden.',
+  'loan.payout.loadError': 'Einstellungen konnten nicht geladen werden.',
 }

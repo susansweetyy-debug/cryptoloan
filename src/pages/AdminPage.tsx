@@ -6,15 +6,14 @@ import {
   downloadAdminDocument,
   fetchAdminLoans,
   requestAdminLoanDocument,
+  resolveAdminLoanRepayment,
   LOAN_WORKFLOW_KEYS,
   type AdminLoanApplication,
 } from '../lib/loan-api'
-import { apiFetch } from '../lib/api'
 import { fetchAdminUsers, type AdminUser } from '../lib/admin-users-api'
 import { formatPercent, formatUsdc, formatUnits } from '../lib/format'
 import { useT } from '../i18n'
 import { getLocaleTag } from '../i18n/current'
-import type { GameConfig } from '../lib/game-api'
 
 /**
  * Back-office des demandes de prêt.
@@ -26,19 +25,6 @@ import type { GameConfig } from '../lib/game-api'
  * La clé d'administration n'est jamais stockée côté serveur public : elle
  * reste dans l'onglet de l'administrateur.
  */
-
-type AdminSession = {
-  id: string
-  balance: number
-  pendingRequests: {
-    id: string
-    kind: 'deposit' | 'withdrawal'
-    amount: number
-    address: string
-    source: 'game' | 'loan'
-    loanApplicationId?: string
-  }[]
-}
 
 const STATUS_LABEL: Record<string, string> = {
   submitted: 'account.admin.status.submitted',
@@ -52,8 +38,6 @@ export function AdminPage() {
   const [adminKey, setAdminKey] = useState('')
   const [applications, setApplications] = useState<AdminLoanApplication[]>([])
   const [users, setUsers] = useState<AdminUser[]>([])
-  const [sessions, setSessions] = useState<AdminSession[]>([])
-  const [gameConfig, setGameConfig] = useState<GameConfig | null>(null)
   const [note, setNote] = useState('')
   const [documentLabel, setDocumentLabel] = useState('')
   const [documentStep, setDocumentStep] = useState<1 | 2 | 3>(3)
@@ -63,20 +47,9 @@ export function AdminPage() {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
-    const [loans, gameSessions, registeredUsers, gameSettings] = await Promise.all([
-      fetchAdminLoans(adminKey),
-      apiFetch<{ sessions: AdminSession[] }>('/api/admin/game/sessions', {
-        headers: { 'x-admin-key': adminKey },
-      }),
-      fetchAdminUsers(adminKey),
-      apiFetch<{ config: GameConfig }>('/api/admin/game/config', {
-        headers: { 'x-admin-key': adminKey },
-      }),
-    ])
+    const [loans, registeredUsers] = await Promise.all([fetchAdminLoans(adminKey), fetchAdminUsers(adminKey)])
     setApplications(loans.applications)
-    setSessions(gameSessions.sessions)
     setUsers(registeredUsers.users)
-    setGameConfig(gameSettings.config)
   }, [adminKey])
 
   useEffect(() => {
@@ -96,29 +69,6 @@ export function AdminPage() {
       setBusy(false)
     }
   }
-
-  const updateCategory = (id: string, patch: Partial<GameConfig['sequence']['categories'][number]>) => {
-    setGameConfig((current) => current ? {
-      ...current,
-      sequence: {
-        ...current.sequence,
-        categories: current.sequence.categories.map((category) =>
-          category.id === id ? { ...category, ...patch } : category,
-        ),
-      },
-    } : current)
-  }
-
-  const saveGameConfig = () => run(async () => {
-    if (!gameConfig) return
-    const result = await apiFetch<{ config: GameConfig }>('/api/admin/game/config', {
-      method: 'PATCH',
-      headers: { 'x-admin-key': adminKey },
-      body: gameConfig,
-    })
-    setGameConfig(result.config)
-    setNotice('Réglages Crypto Jackpot enregistrés.')
-  })
 
   const decide = (application: AdminLoanApplication, decision: 'approved' | 'rejected') =>
     run(async () => {
@@ -168,27 +118,12 @@ export function AdminPage() {
       setNotice('account.admin.notice.disbursementCompleted')
     })
 
-  const resolveRequest = (
-    sessionId: string,
-    requestId: string,
-    status: 'approved' | 'rejected',
-  ) =>
+  const resolveRepayment = (application: AdminLoanApplication, decision: 'confirmed' | 'rejected') =>
     run(async () => {
-      await apiFetch('/api/admin/game/request', {
-        method: 'POST',
-        headers: { 'x-admin-key': adminKey },
-        body: { sessionId, requestId, status },
-      })
-      const matchingApplication = status === 'approved'
-        ? applications.find((application) => application.sessionId === sessionId && application.withdrawalRequestId === requestId)
-        : undefined
-      if (matchingApplication) {
-        await completeAdminLoanDisbursement(adminKey, matchingApplication.id, sessionId, requestId)
-      }
+      await resolveAdminLoanRepayment(adminKey, application.id, decision, note)
+      setNote('')
       await load()
-      setNotice(
-        status === 'approved' ? 'account.admin.notice.requestHandled' : 'account.admin.notice.requestRejected',
-      )
+      setNotice(decision === 'confirmed' ? 'account.admin.repayment.confirmed' : 'account.admin.repayment.rejected')
     })
 
   const download = (documentId: string) =>
@@ -201,13 +136,6 @@ export function AdminPage() {
       link.click()
       URL.revokeObjectURL(url)
     })
-
-  const pendingRequests = sessions.flatMap((session) =>
-    (session.pendingRequests ?? []).map((request) => ({
-      ...request,
-      sessionId: session.id,
-    })),
-  )
 
   return (
     <main className="bg-ink-900 pb-24 pt-10">
@@ -237,63 +165,6 @@ export function AdminPage() {
 
         {adminKey && (
           <>
-            {gameConfig && (
-              <section className="mt-10 rounded-[16px] border border-brand/20 bg-ink-850 p-5 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-[18px] font-semibold text-primary">Crypto Jackpot — séquences</h2>
-                    <p className="mt-1 text-[12px] text-secondary">12 000 grilles préenregistrées · 4 lignes × 5 colonnes · 1 000 variantes par catégorie</p>
-                  </div>
-                  <label className="text-[11px] text-secondary">Tours par séquence
-                    <input type="number" min="1" max="100" className="mt-1 block h-9 w-24 rounded-[8px] border border-white/10 bg-ink-900 px-2 text-[13px] text-primary" value={gameConfig.sequence.spins} onChange={(event) => setGameConfig({ ...gameConfig, sequence: { ...gameConfig.sequence, spins: Number(event.target.value) } })} />
-                  </label>
-                </div>
-                <div className="mt-4 grid gap-3 rounded-[10px] border border-amber-400/20 bg-amber-400/[0.04] p-3 sm:grid-cols-3">
-                  <label className="text-[10px] text-secondary">Tours gratuits Jackpot
-                    <select className="mt-1 block h-9 w-full rounded-[8px] border border-white/10 bg-ink-900 px-2 text-[12px] text-primary" value={gameConfig.jackpot.freeSpins} onChange={(event) => setGameConfig({ ...gameConfig, jackpot: { ...gameConfig.jackpot, freeSpins: Number(event.target.value) as 4 | 5 } })}><option value="4">4 tours</option><option value="5">5 tours</option></select>
-                  </label>
-                  <label className="text-[10px] text-secondary">Couronnes pour déclencher (3–5)
-                    <input type="number" min="3" max="5" className="mt-1 h-9 w-full rounded-[8px] border border-white/10 bg-ink-900 px-2 text-[12px] text-primary" value={gameConfig.jackpot.triggerCount} onChange={(event) => setGameConfig({ ...gameConfig, jackpot: { ...gameConfig.jackpot, triggerCount: Number(event.target.value) } })} />
-                  </label>
-                  <div className="text-[10px] text-secondary">Valeur USDC par pièce pendant les tours gratuits
-                    <div className="mt-1 grid grid-cols-3 gap-1">{Object.entries(gameConfig.jackpot.coinValues).map(([coin, value]) => <label key={coin} className="text-[9px]">{coin}<input type="number" min="0" step="0.01" className="mt-0.5 h-8 w-full rounded-[7px] border border-white/10 bg-ink-900 px-1 text-[11px] text-primary" value={value} onChange={(event) => setGameConfig({ ...gameConfig, jackpot: { ...gameConfig.jackpot, coinValues: { ...gameConfig.jackpot.coinValues, [coin]: Number(event.target.value) } } })} /></label>)}</div>
-                  </div>
-                </div>
-                <div className="mt-5 space-y-2">
-                  {gameConfig.sequence.categories.map((category) => (
-                    <div key={category.id} className="grid gap-2 rounded-[10px] border border-white/8 bg-ink-900/50 p-3 sm:grid-cols-[minmax(110px,1fr)_85px_110px_150px_85px] sm:items-end">
-                      <div>
-                        <p className="text-[13px] font-semibold text-primary">{category.label}</p>
-                        <p className="mt-0.5 text-[10px] text-muted">{category.kind === 'super_combo' ? 'Bonus à déclenchement configuré' : category.kind === 'bonus' ? 'Bonus spécial' : 'Grille standard'}</p>
-                      </div>
-                      <label className="text-[10px] text-secondary">Occurrences
-                        <input type="number" min="0" max={gameConfig.sequence.spins} className="mt-1 h-9 w-full rounded-[8px] border border-white/10 bg-ink-900 px-2 text-[12px] text-primary" value={category.count} onChange={(event) => updateCategory(category.id, { count: Number(event.target.value) })} />
-                      </label>
-                      <label className="text-[10px] text-secondary">Profit net USDC
-                        <input type="number" min="0" step="0.01" className="mt-1 h-9 w-full rounded-[8px] border border-white/10 bg-ink-900 px-2 text-[12px] text-primary" value={category.profit ?? 0} disabled={category.profit === null} onChange={(event) => updateCategory(category.id, { profit: Number(event.target.value) })} />
-                      </label>
-                      <label className="text-[10px] text-secondary">Tours imposés
-                        <input type="text" className="mt-1 h-9 w-full rounded-[8px] border border-white/10 bg-ink-900 px-2 text-[12px] text-primary" value={category.turns.join(', ')} placeholder="ex. 5, 12" onChange={(event) => updateCategory(category.id, { turns: event.target.value.split(',').map((turn) => Number(turn.trim())).filter((turn) => Number.isInteger(turn) && turn > 0) })} />
-                      </label>
-                      {category.kind === 'super_combo' ? (
-                        <label className="text-[10px] text-secondary">Coût négatif
-                          <input type="number" min="0" step="0.01" className="mt-1 h-9 w-full rounded-[8px] border border-white/10 bg-ink-900 px-2 text-[12px] text-primary" value={category.cost} onChange={(event) => updateCategory(category.id, { cost: Number(event.target.value) })} />
-                        </label>
-                      ) : <span />}
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <p className={`text-[11px] ${gameConfig.sequence.categories.reduce((sum, category) => sum + category.count, 0) === gameConfig.sequence.spins ? 'text-muted' : 'text-negative'}`}>
-                    Quotas : {gameConfig.sequence.categories.reduce((sum, category) => sum + category.count, 0)} / {gameConfig.sequence.spins} tours
-                  </p>
-                  <button type="button" onClick={() => void saveGameConfig()} disabled={busy || gameConfig.sequence.categories.reduce((sum, category) => sum + category.count, 0) !== gameConfig.sequence.spins} className="h-10 rounded-[9px] bg-brand px-5 text-[12px] font-semibold text-primary disabled:opacity-40">
-                    Enregistrer la configuration
-                  </button>
-                </div>
-              </section>
-            )}
-
             {/* Tous les comptes créés dans Supabase Auth. */}
             <section className="mt-10">
               <h2 className="text-[18px] font-semibold text-primary">
@@ -458,6 +329,17 @@ export function AdminPage() {
                       </p>
                     )}
 
+                    {application.repaymentStatus === 'pending_review' && (
+                      <section className="mt-4 rounded-[12px] border border-amber-300/25 bg-amber-300/[0.04] p-4">
+                        <h4 className="text-[13px] font-semibold text-primary">{t('account.admin.repayment.title')}</h4>
+                        <p className="mt-2 text-[12px] text-secondary">{t('account.admin.repayment.amount')}: {formatUsdc(application.amountDue)}</p>
+                        <p className="mt-1 break-all text-[12px] text-secondary">{t('account.admin.repayment.reference')}: {application.repaymentReference}</p>
+                        {application.repaymentNote && <p className="mt-1 text-[12px] text-secondary">{application.repaymentNote}</p>}
+                        <input className="mt-3 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" value={note} onChange={e => setNote(e.target.value)} placeholder={t('account.admin.repayment.note')} />
+                        <div className="mt-3 flex gap-2"><button type="button" disabled={busy} onClick={() => resolveRepayment(application, 'confirmed')} className="h-9 rounded-[9px] bg-positive px-4 text-[12px] font-semibold text-ink-950 disabled:opacity-50">{t('account.admin.repayment.confirm')}</button><button type="button" disabled={busy} onClick={() => resolveRepayment(application, 'rejected')} className="h-9 rounded-[9px] border border-negative/30 px-4 text-[12px] font-semibold text-negative disabled:opacity-50">{t('account.admin.repayment.reject')}</button></div>
+                      </section>
+                    )}
+
                     {application.documents.length > 0 && (
                       <ul className="mt-3 space-y-1.5 border-t border-white/8 pt-3 text-[12px]">
                         {application.documents.map((document) => (
@@ -537,61 +419,6 @@ export function AdminPage() {
               </div>
             </section>
 
-            {/* Dépôts et retraits en attente */}
-            <section className="mt-10">
-              <h2 className="text-[18px] font-semibold text-primary">
-                {t('account.admin.requests.title', { count: pendingRequests.length })}
-              </h2>
-              <ul className="mt-4 space-y-3">
-                {pendingRequests.length === 0 && (
-                  <li className="text-[13px] text-muted">{t('account.admin.requests.empty')}</li>
-                )}
-                {pendingRequests.map((request) => (
-                  <li
-                    key={request.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-white/8 bg-ink-850 p-4"
-                  >
-                    <div>
-                      <p className="text-[13px] font-semibold text-primary">
-                        {request.kind === 'deposit'
-                          ? t('account.admin.request.deposit')
-                          : t('account.admin.request.withdrawal')}{' '}
-                        · {formatUsdc(request.amount)}
-                        {request.source === 'loan' && (
-                          <span className="ml-2 text-[11px] font-normal text-muted">
-                            {t('account.admin.request.loanPayout')}
-                          </span>
-                        )}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted">
-                        {t('account.admin.request.destination', {
-                          address: request.address || '—',
-                          session: request.sessionId,
-                        })}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => resolveRequest(request.sessionId, request.id, 'approved')}
-                        disabled={busy}
-                        className="h-9 rounded-[10px] bg-brand px-4 text-[12px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50"
-                      >
-                        {t('account.admin.action.process')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => resolveRequest(request.sessionId, request.id, 'rejected')}
-                        disabled={busy}
-                        className="h-9 rounded-[10px] border border-white/12 px-4 text-[12px] font-semibold text-secondary transition-colors hover:text-primary disabled:opacity-40"
-                      >
-                        {t('account.admin.action.reject')}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
           </>
         )}
       </div>

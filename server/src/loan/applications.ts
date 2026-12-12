@@ -19,10 +19,12 @@
  */
 
 import { round2, LoanError, LOAN_LIMITS, getAsset, quoteLoan, type LoanQuote } from './grid.js'
-import type { GameSession, Holding, PaymentRequest } from '../game/sessions.js'
+import type { UserSession, Holding, PaymentRequest } from '../sessions.js'
 import { supabase } from '../supabase.js'
 
 export type LoanStatus = 'submitted' | 'needs_documents' | 'approved' | 'rejected'
+export type LoanProduct = 'starter' | 'growth'
+export type RepaymentStatus = 'not_funded' | 'due' | 'pending_review' | 'rejected' | 'repaid'
 
 export type LoanDocumentFile = {
   name: string
@@ -87,6 +89,8 @@ export type LoanApplication = {
    * y compris depuis un autre navigateur.
    */
   accountId: string | null
+  product: LoanProduct
+  creditLevelAtApplication: number
   applicant: LoanApplicant
   /** Montant emprunté, en USDC. */
   amount: number
@@ -124,6 +128,14 @@ export type LoanApplication = {
   /** Demande de retrait en cours (montant réservé). */
   withdrawalRequestId: string | null
   withdrawalAddress: string | null
+  fundedAt: number | null
+  dueAt: number | null
+  repaymentStatus: RepaymentStatus
+  repaymentReference: string | null
+  repaymentNote: string | null
+  repaymentRequestedAt: number | null
+  repaymentReviewedAt: number | null
+  repaymentAdminNote: string | null
   createdAt: number
   updatedAt: number
   decidedAt?: number
@@ -153,6 +165,16 @@ export async function loadPersistedApplications(): Promise<void> {
     app.documents ??= []
     app.notifications ??= []
     app.history ??= []
+    app.product ??= 'growth'
+    app.creditLevelAtApplication ??= 1
+    app.fundedAt ??= null
+    app.dueAt ??= null
+    app.repaymentStatus ??= app.withdrawalRequestId ? 'not_funded' : 'not_funded'
+    app.repaymentReference ??= null
+    app.repaymentNote ??= null
+    app.repaymentRequestedAt ??= null
+    app.repaymentReviewedAt ??= null
+    app.repaymentAdminNote ??= null
     for (const document of app.documents) {
       document.applicationStep ??= 3
       document.kind ??= 'additional'
@@ -237,7 +259,7 @@ function track(app: LoanApplication, label: string): void {
  * seconde fois.
  */
 export function createApplication(
-  session: GameSession,
+  session: UserSession,
   input: {
     amount: number
     months: number
@@ -246,32 +268,45 @@ export function createApplication(
     applicant: LoanApplicant
   },
 ): LoanApplication {
-  const asset = getAsset(input.collateralSymbol)
-  if (!asset) {
-    throw new LoanError('ASSET_UNKNOWN', 'Collatéral inconnu.', 400)
-  }
+  const accountId = session.account?.id
+  if (!accountId) throw new LoanError('AUTHENTICATION_REQUIRED', 'Connectez-vous pour demander un prêt.', 401)
+  const profile = creditProfile(accountId)
+  if (!profile.canApply) throw new LoanError('ACTIVE_LOAN_EXISTS', 'Remboursez ou terminez votre demande en cours avant d’en déposer une autre.', 409)
   const amount = Number(input.amount)
   const months = Number(input.months)
-  if (!Number.isFinite(amount) || amount < LOAN_LIMITS.minAmountUsdc) {
-    throw new LoanError(
-      'AMOUNT_TOO_LOW',
-      `Le montant minimum du prêt est de ${LOAN_LIMITS.minAmountUsdc} USDC.`,
-    )
+  let symbol: string
+  let quotedAmount: number
+  let quotedMonths: number
+  let apr: number
+  let ltvMax: number
+  let liquidationLtv: number
+  let monthly: number
+  let totalDue: number
+  let collateralRequired: number
+  let collateralUnitsRequired: number
+  if (profile.product === 'starter') {
+    if (amount !== 100) throw new LoanError('STARTER_AMOUNT_FIXED', 'Le Starter Loan est fixé à 100 USDC.', 400)
+    symbol = 'USDC'; quotedAmount = 100; quotedMonths = 1; apr = 0
+    ltvMax = 0; liquidationLtv = 0; monthly = 100; totalDue = 100
+    collateralRequired = 0; collateralUnitsRequired = 0
+  } else {
+    if (!Number.isFinite(amount) || amount < profile.minAmount) {
+      throw new LoanError('AMOUNT_TOO_LOW', `Le montant minimum autorisé à votre niveau est de ${profile.minAmount} USDC.`)
+    }
+    if (amount > profile.maxAmount) {
+      throw new LoanError('AMOUNT_TOO_HIGH', `Le plafond actuel de votre niveau est de ${profile.maxAmount} USDC.`)
+    }
+    if (!Number.isFinite(months) || months < LOAN_LIMITS.minMonths || months > LOAN_LIMITS.maxMonths) {
+      throw new LoanError('DURATION_INVALID', `La durée doit être comprise entre ${LOAN_LIMITS.minMonths} et ${LOAN_LIMITS.maxMonths} mois.`)
+    }
+    const asset = getAsset(input.collateralSymbol)
+    if (!asset) throw new LoanError('ASSET_UNKNOWN', 'Collatéral inconnu.', 400)
+    const quote = quoteLoan({ amount, months, symbol: asset.symbol })
+    symbol = quote.symbol; quotedAmount = quote.amount; quotedMonths = quote.months
+    apr = quote.apr; ltvMax = quote.ltvMax; liquidationLtv = quote.liquidationLtv
+    monthly = quote.monthly; totalDue = quote.totalDue
+    collateralRequired = quote.collateralValue; collateralUnitsRequired = quote.collateralUnits
   }
-  if (amount > LOAN_LIMITS.maxAmountUsdc) {
-    throw new LoanError(
-      'AMOUNT_TOO_HIGH',
-      `Le montant maximum du prêt est de ${LOAN_LIMITS.maxAmountUsdc} USDC.`,
-    )
-  }
-  if (!Number.isFinite(months) || months < LOAN_LIMITS.minMonths || months > LOAN_LIMITS.maxMonths) {
-    throw new LoanError(
-      'DURATION_INVALID',
-      `La durée doit être comprise entre ${LOAN_LIMITS.minMonths} et ${LOAN_LIMITS.maxMonths} mois.`,
-    )
-  }
-
-  const quote = quoteLoan({ amount, months, symbol: asset.symbol })
   const applicant = input.applicant
   const validEmploymentStatuses = ['employed', 'self_employed', 'unemployed', 'student', 'retired']
   if (
@@ -306,7 +341,9 @@ export function createApplication(
   const app: LoanApplication = {
     id: newId('loan'),
     sessionId: session.id,
-    accountId: session.account?.id ?? null,
+    accountId,
+    product: profile.product,
+    creditLevelAtApplication: profile.level,
     applicant: {
       ...applicant,
       fullName: applicant.fullName.trim().slice(0, 160),
@@ -321,17 +358,17 @@ export function createApplication(
       monthlyIncome: Number(applicant.monthlyIncome),
       incomeCurrency: applicant.incomeCurrency.trim().slice(0, 8).toUpperCase(),
     },
-    amount: quote.amount,
-    months: quote.months,
-    collateralSymbol: quote.symbol,
+    amount: quotedAmount,
+    months: quotedMonths,
+    collateralSymbol: symbol,
     purpose: String(input.purpose ?? '').trim().slice(0, 300),
-    apr: quote.apr,
-    ltvMax: quote.ltvMax,
-    liquidationLtv: quote.liquidationLtv,
-    monthly: quote.monthly,
-    totalDue: quote.totalDue,
-    collateralRequired: quote.collateralValue,
-    collateralUnitsRequired: quote.collateralUnits,
+    apr,
+    ltvMax,
+    liquidationLtv,
+    monthly,
+    totalDue,
+    collateralRequired,
+    collateralUnitsRequired,
     status: 'submitted',
     workflowStep: 2,
     documents: [
@@ -344,6 +381,14 @@ export function createApplication(
     withdrawalEnabled: false,
     withdrawalRequestId: null,
     withdrawalAddress: null,
+    fundedAt: null,
+    dueAt: null,
+    repaymentStatus: 'not_funded',
+    repaymentReference: null,
+    repaymentNote: null,
+    repaymentRequestedAt: null,
+    repaymentReviewedAt: null,
+    repaymentAdminNote: null,
     createdAt: Date.now(),
     updatedAt: Date.now(),
     history: [{ at: Date.now(), label: 'Demande envoyée' }],
@@ -364,7 +409,7 @@ export function createApplication(
     app,
     'decision',
     'Demande de prêt transmise',
-    `Votre demande de ${formatUsdc(quote.amount)} sur ${quote.months} mois a été transmise à l'administration.`,
+    `Votre demande de ${formatUsdc(quotedAmount)} a été transmise à l'administration.`,
   )
 
   return app
@@ -405,6 +450,41 @@ export function listAllApplications(): LoanApplication[] {
   return [...applications.values()].sort((a, b) => b.createdAt - a.createdAt)
 }
 
+export type LoanCreditProfile = {
+  level: 1 | 2 | 3 | 4
+  product: LoanProduct
+  minAmount: number
+  maxAmount: number
+  repaidLoans: number
+  canApply: boolean
+  activeApplicationId: string | null
+}
+
+/** Credit growth is based only on repayments confirmed by an administrator. */
+export function creditProfile(accountId: string): LoanCreditProfile {
+  const own = [...applications.values()].filter((app) => app.accountId === accountId)
+  const repaidLoans = own.filter((app) => app.repaymentStatus === 'repaid').length
+  const level = Math.min(4, repaidLoans + 1) as 1 | 2 | 3 | 4
+  const active = own.find((app) =>
+    app.status === 'submitted' || app.status === 'needs_documents' ||
+    (app.status === 'approved' && app.repaymentStatus !== 'repaid'),
+  )
+  const limits = {
+    1: { minAmount: 100, maxAmount: 100 },
+    2: { minAmount: 500, maxAmount: 2_000 },
+    3: { minAmount: 5_000, maxAmount: 20_000 },
+    4: { minAmount: 20_001, maxAmount: 100_000 },
+  }[level]
+  return {
+    level,
+    product: level === 1 ? 'starter' : 'growth',
+    ...limits,
+    repaidLoans,
+    canApply: !active,
+    activeApplicationId: active?.id ?? null,
+  }
+}
+
 export function findApplicationForSession(
   sessionId: string,
   id: string,
@@ -419,8 +499,13 @@ export function findApplicationForSession(
 
 /** Vue destinée au client. */
 export function loanView(app: LoanApplication) {
+  const repaymentStatus = app.repaymentStatus === 'due' && app.dueAt && app.dueAt < Date.now()
+    ? 'overdue'
+    : app.repaymentStatus
   return {
     id: app.id,
+    product: app.product,
+    creditLevelAtApplication: app.creditLevelAtApplication,
     applicant: app.applicant,
     amount: app.amount,
     months: app.months,
@@ -457,6 +542,15 @@ export function loanView(app: LoanApplication) {
     withdrawalEnabled: app.withdrawalEnabled,
     withdrawalRequestId: app.withdrawalRequestId,
     withdrawalAddress: app.withdrawalAddress,
+    fundedAt: app.fundedAt,
+    dueAt: app.dueAt,
+    amountDue: repaymentStatus === 'repaid' ? 0 : app.totalDue,
+    repaymentStatus,
+    repaymentReference: app.repaymentReference,
+    repaymentNote: app.repaymentNote,
+    repaymentRequestedAt: app.repaymentRequestedAt,
+    repaymentReviewedAt: app.repaymentReviewedAt,
+    repaymentAdminNote: app.repaymentAdminNote,
     createdAt: app.createdAt,
     updatedAt: app.updatedAt,
     decidedAt: app.decidedAt,
@@ -480,16 +574,36 @@ export function adminLoanView(app: LoanApplication) {
  */
 export function activeLoanView(sessionId: string, accountId?: string | null) {
   const apps = listApplicationsFor(sessionId, accountId)
-  const active =
-    apps.find((a) => a.status === 'approved' && !a.withdrawalRequestId) ?? apps[0] ?? null
+  const active = apps.find((a) => a.status === 'approved' && a.repaymentStatus !== 'repaid') ?? apps[0] ?? null
   if (!active) return null
   const view = loanView(active)
   return {
     ...view,
     /** Le retrait est ouvert quand la garantie est constituée. */
-    canWithdraw: active.status === 'approved' && active.workflowStep === 8 && Boolean(active.collateral) && !active.withdrawalRequestId,
+    canWithdraw: active.status === 'approved' && active.workflowStep === 8 && (active.product === 'starter' || Boolean(active.collateral)) && !active.withdrawalRequestId,
     canDepositCollateral:
-      active.status === 'approved' && active.workflowStep === 7 && !active.collateral && !active.withdrawalRequestId,
+      active.status === 'approved' && active.product === 'growth' && active.workflowStep === 7 && !active.collateral && !active.withdrawalRequestId,
+  }
+}
+
+export function loanAccountSummary(sessionId: string, accountId: string) {
+  const records = listApplicationsFor(sessionId, accountId)
+  const active = records.find((app) => app.status === 'approved' && app.repaymentStatus !== 'repaid') ?? null
+  const profile = creditProfile(accountId)
+  const availableBalance = records
+    .filter((app) => app.status === 'approved' && app.product === 'starter' && !app.withdrawalRequestId && !app.fundedAt && app.repaymentStatus !== 'repaid')
+    .reduce((sum, app) => sum + app.amount, 0)
+  const pendingPayout = records
+    .filter((app) => app.status === 'approved' && app.withdrawalRequestId && !app.fundedAt)
+    .reduce((sum, app) => sum + app.amount, 0)
+  return {
+    availableBalance,
+    pendingPayout,
+    creditLevel: profile.level,
+    creditLimit: profile.maxAmount,
+    repaidLoans: profile.repaidLoans,
+    canApply: profile.canApply,
+    activeLoan: active ? loanView(active) : null,
   }
 }
 
@@ -500,7 +614,7 @@ export function activeLoanView(sessionId: string, accountId?: string | null) {
  * demande de pièces complémentaires.
  */
 export function decideApplication(
-  session: GameSession | string,
+  session: UserSession | string,
   applicationId: string,
   decision: 'approved' | 'rejected' | 'needs_documents',
   note?: string,
@@ -534,20 +648,18 @@ export function decideApplication(
   app.withdrawalEnabled = false
 
   if (decision === 'approved') {
-    // Le montant est crédité sur la ligne « Prêt » : il est visible mais
-    // gelé, donc ni dépensable ni retirable tant que la garantie n'est pas
-    // constituée.
-    app.frozenAmount = app.amount
-    app.workflowStep = 4
-    track(app, 'Prêt approuvé — montant gelé')
-    notify(
-      app,
-      'decision',
-      'Prêt approuvé',
-      `Votre prêt de ${formatUsdc(app.amount)} est approuvé. Le montant est crédité mais gelé : déposez la garantie de ${formatUsdc(
-        app.collateralRequired,
-      )} pour débloquer le retrait.`,
-    )
+    if (app.product === 'starter') {
+      app.frozenAmount = 0
+      app.withdrawalEnabled = true
+      app.workflowStep = 8
+      track(app, 'Starter Loan de 100 USDC approuvé')
+      notify(app, 'decision', 'Starter Loan approuvé', '100 USDC sont disponibles dans votre compte. Après leur versement, vous disposez de 7 jours pour rembourser.')
+    } else {
+      app.frozenAmount = app.amount
+      app.workflowStep = 4
+      track(app, 'Prêt approuvé — montant gelé')
+      notify(app, 'decision', 'Prêt approuvé', `Votre prêt de ${formatUsdc(app.amount)} est approuvé. La garantie de ${formatUsdc(app.collateralRequired)} doit être vérifiée avant le versement.`)
+    }
   } else {
     app.frozenAmount = 0
     track(app, 'Prêt refusé')
@@ -564,7 +676,7 @@ export function decideApplication(
 
 /** L'administration demande une pièce supplémentaire au client. */
 export function requestDocument(
-  session: GameSession | string,
+  session: UserSession | string,
   applicationId: string,
   label: string,
   required = true,
@@ -609,7 +721,7 @@ export function requestDocument(
 
 /** Enregistre un téléversement dans l'emplacement demandé. */
 export function attachDocument(
-  session: GameSession,
+  session: UserSession,
   applicationId: string,
   slotId: string,
   file: { name: string; size: number; mimeType: string; uploadedAt: number; storageKey: string },
@@ -651,7 +763,7 @@ export function attachDocument(
  * atteint la valeur exigée.
  */
 export function depositCollateral(
-  session: GameSession,
+  session: UserSession,
   applicationId: string,
   units: number,
 ): { application: LoanApplication; collateral: LoanCollateral } {
@@ -748,9 +860,9 @@ export function depositCollateral(
  * destination du client.
  */
 export function requestLoanWithdrawal(
-  session: GameSession,
+  session: UserSession,
   applicationId: string,
-  makeRequest: (session: GameSession, amount: number) => PaymentRequest,
+  makeRequest: (session: UserSession, amount: number) => PaymentRequest,
 ): { application: LoanApplication; request: PaymentRequest } {
   const app = findApplicationForSession(session.id, applicationId)
   if (!app) {
@@ -759,7 +871,7 @@ export function requestLoanWithdrawal(
   if (app.status !== 'approved') {
     throw new LoanError('APPLICATION_NOT_APPROVED', "Le prêt n'est pas approuvé.", 409)
   }
-  if (!app.collateral) {
+  if (app.product !== 'starter' && !app.collateral) {
     throw new LoanError(
       'COLLATERAL_REQUIRED',
       'Déposez la garantie avant de demander le retrait du montant du prêt.',
@@ -767,7 +879,7 @@ export function requestLoanWithdrawal(
     )
   }
   if (app.workflowStep !== 8) {
-    throw new LoanError('DISBURSEMENT_STEP_PENDING', 'La vérification de la garantie doit être terminée avant le décaissement.', 409)
+    throw new LoanError('DISBURSEMENT_STEP_PENDING', 'Les vérifications préalables doivent être terminées avant le versement.', 409)
   }
   if (app.withdrawalRequestId) {
     throw new LoanError('WITHDRAWAL_ALREADY_REQUESTED', 'Le retrait est déjà demandé.', 409)
@@ -784,7 +896,7 @@ export function requestLoanWithdrawal(
     app,
     'withdrawal',
     'Retrait demandé',
-    `Votre demande de retrait de ${formatUsdc(app.amount)} est enregistrée. Le service client l'envoie vers votre adresse de destination.`,
+    `Votre demande de versement de ${formatUsdc(app.amount)} est enregistrée. Le service client l'envoie vers votre adresse de destination.`,
   )
 
   return { application: app, request }
@@ -813,7 +925,7 @@ export function restoreFrozenAmount(applicationId: string): LoanApplication | un
 
 /** Avance les contrôles opérationnels, un jalon à la fois et côté admin. */
 export function completeWorkflowStep(
-  session: GameSession | string,
+  session: UserSession | string,
   applicationId: string,
   completedStep: number,
   note?: string,
@@ -860,8 +972,59 @@ export function completeLoanDisbursement(
   }
   if (app.workflowStep !== 9) {
     app.workflowStep = 9
+    app.fundedAt = Date.now()
+    const due = new Date(app.fundedAt)
+    if (app.product === 'starter') due.setUTCDate(due.getUTCDate() + 7)
+    else due.setUTCMonth(due.getUTCMonth() + app.months)
+    app.dueAt = due.getTime()
+    app.repaymentStatus = 'due'
     track(app, 'Versement final confirmé')
-    notify(app, 'withdrawal', 'Versement effectué', 'Le parcours de votre demande de prêt est terminé.')
+    notify(app, 'withdrawal', 'Versement effectué', app.product === 'starter'
+      ? 'Votre Starter Loan a été versé. Le remboursement intégral est dû dans 7 jours.'
+      : 'Votre prêt a été versé. Consultez votre compte pour le montant et la date d’échéance.')
+  }
+  return app
+}
+
+export function requestLoanRepayment(
+  sessionId: string,
+  accountId: string,
+  applicationId: string,
+  reference: string,
+  note?: string,
+): LoanApplication {
+  const app = findApplicationForSession(sessionId, applicationId, accountId)
+  if (!app || app.accountId !== accountId) throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
+  if (!app.fundedAt || !app.dueAt || app.repaymentStatus === 'not_funded') throw new LoanError('LOAN_NOT_FUNDED', 'Le remboursement sera disponible après le versement du prêt.', 409)
+  if (app.repaymentStatus === 'repaid') throw new LoanError('LOAN_ALREADY_REPAID', 'Ce prêt est déjà remboursé.', 409)
+  if (app.repaymentStatus === 'pending_review') throw new LoanError('REPAYMENT_PENDING', 'Votre remboursement est déjà en cours de vérification.', 409)
+  const cleanReference = String(reference ?? '').trim().slice(0, 180)
+  if (cleanReference.length < 4) throw new LoanError('REPAYMENT_REFERENCE_REQUIRED', 'Saisissez la référence de votre transfert.', 400)
+  app.repaymentStatus = 'pending_review'
+  app.repaymentReference = cleanReference
+  app.repaymentNote = String(note ?? '').trim().slice(0, 500) || null
+  app.repaymentRequestedAt = Date.now()
+  app.repaymentReviewedAt = null
+  app.repaymentAdminNote = null
+  track(app, `Remboursement déclaré par le client — ${formatUsdc(app.totalDue)}`)
+  notify(app, 'withdrawal', 'Remboursement reçu pour vérification', 'L’équipe vérifie votre transfert. Votre niveau de crédit progressera après confirmation.')
+  return app
+}
+
+export function resolveLoanRepayment(applicationId: string, decision: 'confirmed' | 'rejected', adminNote?: string): LoanApplication {
+  const app = findApplication(applicationId)
+  if (!app) throw new LoanError('APPLICATION_UNKNOWN', 'Demande introuvable.', 404)
+  if (app.repaymentStatus !== 'pending_review') throw new LoanError('REPAYMENT_NOT_PENDING', 'Aucun remboursement en attente de vérification.', 409)
+  app.repaymentReviewedAt = Date.now()
+  app.repaymentAdminNote = String(adminNote ?? '').trim().slice(0, 600) || null
+  if (decision === 'confirmed') {
+    app.repaymentStatus = 'repaid'
+    track(app, 'Remboursement confirmé par l’administration')
+    notify(app, 'withdrawal', 'Remboursement confirmé', 'Votre remboursement est confirmé. Votre nouveau plafond de crédit est maintenant disponible sous réserve d’une nouvelle approbation.')
+  } else {
+    app.repaymentStatus = 'rejected'
+    track(app, 'Remboursement non confirmé par l’administration')
+    notify(app, 'withdrawal', 'Remboursement à vérifier', app.repaymentAdminNote || 'Nous n’avons pas pu confirmer le transfert. Contactez le support avant de soumettre une nouvelle référence.')
   }
   return app
 }
@@ -891,7 +1054,7 @@ export function markNotificationsRead(sessionId: string, accountId?: string | nu
 }
 
 /** Détient une ligne de portefeuille (lecture seule). */
-export function holdingOf(session: GameSession, symbol: string): Holding | undefined {
+export function holdingOf(session: UserSession, symbol: string): Holding | undefined {
   return session.wallet.find((h) => h.symbol === symbol)
 }
 

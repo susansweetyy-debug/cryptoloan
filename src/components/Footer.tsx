@@ -12,17 +12,9 @@ const groups = [
     ],
   },
   {
-    titleKey: 'footer.group.understand',
-    links: [
-      { labelKey: 'footer.link.how', href: '/pret#pretapes' },
-      { labelKey: 'footer.link.faq', href: '/pret#faq' },
-    ],
-  },
-  {
     titleKey: 'footer.group.brand',
     links: [
       { labelKey: 'footer.link.home', href: '/' },
-      { labelKey: 'footer.link.games', href: '/jeux' },
     ],
   },
 ]
@@ -48,7 +40,7 @@ export function Footer() {
 
         <div className="mt-8 h-px w-full bg-white/8" />
 
-        <div className="grid gap-x-6 gap-y-2 py-6 sm:grid-cols-2 sm:py-10 lg:grid-cols-3">
+        <div className="grid gap-x-6 gap-y-2 py-6 sm:grid-cols-2 sm:py-10 lg:grid-cols-2">
           {groups.map((group) => {
             const isOpen = openGroups.includes(group.titleKey)
             return (

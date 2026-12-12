@@ -6,15 +6,16 @@ import {
   depositLoanCollateral,
   fetchLoanApplications,
   requestLoanWithdrawal,
+  fetchLoanSession,
+  type LoanSessionState,
   type LoanApplication,
 } from '../lib/loan-api'
-import { fetchSession, type SessionState } from '../lib/game-api'
 import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
 
 export function LoanApplicationPage() {
   const [applications, setApplications] = useState<LoanApplication[]>([])
-  const [session, setSession] = useState<SessionState | null>(null)
+  const [session, setSession] = useState<LoanSessionState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -33,7 +34,7 @@ export function LoanApplicationPage() {
     refresh().catch((e) =>
       setError(e instanceof Error ? e.message : t('loan.application.error.serviceUnavailable')),
     )
-    fetchSession().then(setSession).catch(() => undefined)
+    fetchLoanSession().then(setSession).catch(() => undefined)
   }, [refresh, t])
 
   useEffect(() => {
@@ -162,7 +163,7 @@ export function LoanApplicationPage() {
               ) : (
                 <div className="mt-3 rounded-[10px] border border-amber-300/25 bg-amber-300/[0.04] p-3 text-[12px] leading-4 text-secondary">
                   {t('loan.application.withdrawal.addressMissing')}{' '}
-                  <Link to="/jeux" className="font-semibold text-brand-light hover:underline">
+                  <Link to="/reglages" className="font-semibold text-brand-light hover:underline">
                     {t('loan.application.withdrawal.openAccount')} →
                   </Link>
                 </div>

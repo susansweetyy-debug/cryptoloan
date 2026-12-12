@@ -145,16 +145,16 @@ export function LoanRequests({
                 <dt className="text-muted">{t('loan.field.monthlyPayment')}</dt>
                 <dd className="font-semibold text-secondary">{formatUsdc(application.monthly)}</dd>
               </div>
-              <div className="flex items-baseline justify-between gap-3">
+              {application.product !== 'starter' && <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-muted">{t('loan.field.collateral')}</dt>
                 <dd className="font-semibold text-secondary">{application.collateralSymbol}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
+              </div>}
+              {application.product !== 'starter' && <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-muted">{t('loan.field.collateralRequired')}</dt>
                 <dd className="font-semibold text-secondary">
                   {formatUsdc(application.collateralRequired)}
                 </dd>
-              </div>
+              </div>}
             </dl>
 
             {application.decisionNote && (
@@ -226,6 +226,12 @@ export function LoanRequests({
                   units: formatUnits(application.collateralUnitsRequired),
                   symbol: application.collateralSymbol,
                 })}
+              </button>
+            )}
+
+            {application.status === 'approved' && application.product === 'starter' && application.workflowStep >= 8 && !application.withdrawalRequestId && onRequestWithdrawal && (
+              <button type="button" onClick={() => onRequestWithdrawal(application)} disabled={busy} className="mt-4 h-10 w-full rounded-[10px] bg-brand text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50">
+                {t('loan.requests.action.requestWithdrawal', { amount: formatUsdc(application.amount) })}
               </button>
             )}
 

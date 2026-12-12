@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { COLLATERALS, LOAN_LIMITS } from '../../data/loan'
 import { computeQuote } from '../../lib/loan'
 import { formatPercent, formatUsdc, formatUnits } from '../../lib/format'
-import { submitLoanApplication, type LoanApplicant } from '../../lib/loan-api'
+import { fetchLoanCreditProfile, submitLoanApplication, type LoanApplicant, type LoanCreditProfile } from '../../lib/loan-api'
 import { useT } from '../../i18n'
 
 const STEP_KEYS = [
@@ -24,6 +24,8 @@ export function LoanWizard({
   const [amount, setAmount] = useState(20_000)
   const [months, setMonths] = useState(12)
   const [symbol, setSymbol] = useState('BTC')
+  const [creditProfile, setCreditProfile] = useState<LoanCreditProfile | null>(null)
+  const [profileError, setProfileError] = useState('')
   const [purpose, setPurpose] = useState('')
   const [ageConfirmed, setAgeConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -38,9 +40,25 @@ export function LoanWizard({
   })
 
   const t = useT()
+  useEffect(() => {
+    fetchLoanCreditProfile().then((profile) => {
+      setCreditProfile(profile)
+      setAmount(profile.minAmount)
+      setMonths(profile.product === 'starter' ? 1 : LOAN_LIMITS.minMonths)
+      if (profile.product === 'growth') setSymbol('BTC')
+    }).catch((error: unknown) => {
+      setProfileError(error instanceof Error ? error.message : t('loan.wizard.error.submitFailed'))
+    })
+  }, [t])
   const quote = useMemo(
-    () => computeQuote({ amount, months, collateralSymbol: symbol }),
-    [amount, months, symbol],
+    () => {
+      if (creditProfile?.product === 'starter') {
+        const standard = computeQuote({ amount: 1_000, months: LOAN_LIMITS.minMonths, collateralSymbol: 'USDC' })
+        return { ...standard, amount: 100, months: 1, apr: 0, monthly: 100, totalInterest: 0, totalDue: 100, collateralValue: 0, collateralUnits: 0, ltvMax: 0, ltvUsed: 0, liquidationLtv: 0, liquidationPrice: 0, liquidationDrop: 0, fees: { origination: 0, network: 0, total: 0 } }
+      }
+      return computeQuote({ amount, months, collateralSymbol: symbol })
+    },
+    [amount, months, symbol, creditProfile],
   )
   const asset = COLLATERALS.find((item) => item.symbol === symbol)!
   const updateApplicant = <K extends keyof LoanApplicant>(key: K, value: LoanApplicant[K]) =>
@@ -135,6 +153,16 @@ export function LoanWizard({
   const labelClass = 'block text-[12px] font-medium text-secondary'
   const buttonClass = 'h-10 rounded-[10px] bg-brand px-5 text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50'
 
+  if (profileError) return <p role="alert" className="rounded-[16px] border border-negative/25 bg-ink-850 p-5 text-[13px] text-negative">{profileError}</p>
+  if (!creditProfile) return <p className="rounded-[16px] border border-white/8 bg-ink-850 p-5 text-[13px] text-secondary">{t('account.loading')}</p>
+  if (!creditProfile.canApply) return (
+    <section className="rounded-[16px] border border-white/8 bg-ink-850 p-5">
+      <h2 className="text-[18px] font-semibold text-primary">{t('loan.credit.activeTitle')}</h2>
+      <p className="mt-2 text-[13px] leading-5 text-secondary">{t('loan.credit.activeBody')}</p>
+      <a href="/compte" className="mt-4 inline-flex h-10 items-center rounded-[10px] bg-brand px-4 text-[13px] font-semibold text-primary">{t('loan.credit.openAccount')}</a>
+    </section>
+  )
+
   return (
     <section className="rounded-[16px] border border-white/8 bg-ink-850 p-5 sm:p-6" aria-labelledby="loan-wizard-title">
       <h2 id="loan-wizard-title" className="text-[20px] font-semibold tracking-[-0.02em] text-primary">
@@ -203,13 +231,21 @@ export function LoanWizard({
 
         {step === 2 && (
           <div className="space-y-5">
+            {creditProfile.product === 'starter' ? (
+              <div className="rounded-[12px] border border-brand/25 bg-brand/[0.06] p-4">
+                <div className="flex items-baseline justify-between gap-3"><h3 className="text-[14px] font-semibold text-primary">{t('loan.credit.starterTitle')}</h3><span className="text-[20px] font-bold text-primary">{formatUsdc(100)}</span></div>
+                <p className="mt-2 text-[12px] leading-5 text-secondary">{t('loan.credit.starterTerms')}</p>
+              </div>
+            ) : (
+              <>
             <div>
               <div className="flex items-baseline justify-between gap-3">
                 <label className="text-[13px] font-medium text-secondary" htmlFor="loan-amount">{t('loan.wizard.amount.label')}</label>
                 <span className="text-[18px] font-semibold text-primary">{formatUsdc(amount)}</span>
               </div>
-              <input id="loan-amount" type="range" min={LOAN_LIMITS.minAmountUsdc} max={LOAN_LIMITS.maxAmountUsdc} step={1000} value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/10 accent-brand" />
-              <div className="mt-1 flex justify-between text-[10px] text-muted"><span>{formatUsdc(LOAN_LIMITS.minAmountUsdc)}</span><span>{formatUsdc(LOAN_LIMITS.maxAmountUsdc)}</span></div>
+              <input id="loan-amount" type="range" min={creditProfile.minAmount} max={creditProfile.maxAmount} step={creditProfile.maxAmount > 5_000 ? 500 : 100} value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/10 accent-brand" />
+              <div className="mt-1 flex justify-between text-[10px] text-muted"><span>{formatUsdc(creditProfile.minAmount)}</span><span>{formatUsdc(creditProfile.maxAmount)}</span></div>
+              <p className="mt-2 text-[11px] text-secondary">{t('loan.credit.level', { level: creditProfile.level, repaid: creditProfile.repaidLoans, limit: formatUsdc(creditProfile.maxAmount) })}</p>
             </div>
             <div>
               <div className="flex items-baseline justify-between"><span className="text-[12px] font-medium text-secondary">{t('loan.field.duration')}</span><span className="text-[18px] font-semibold text-primary">{t('loan.wizard.duration.value', { months })}</span></div>
@@ -222,6 +258,8 @@ export function LoanWizard({
               <p className="mt-2 text-[11px] leading-4 text-muted">{t('loan.wizard.collateral.hint')}</p>
               <p className="mt-1 text-[11px] text-secondary">{t('loan.wizard.field.collateralToDeposit')}: {formatUsdc(quote.collateralValue)} · {formatUnits(quote.collateralUnits)} {asset.symbol} ({formatPercent(quote.ltvMax, 0)} LTV)</p>
             </div>
+              </>
+            )}
             <label className={labelClass}>{t('loan.wizard.purpose.label')} <span className="text-muted">{t('loan.wizard.purpose.optional')}</span><textarea rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('loan.wizard.purpose.placeholder')} className="mt-1.5 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 py-2 text-[13px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none" /></label>
 
             <div className="border-t border-white/8 pt-4">

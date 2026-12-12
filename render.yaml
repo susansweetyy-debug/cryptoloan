@@ -35,15 +35,8 @@ services:
       # Origine autorisée pour le CORS (domaine de production + previews Vercel)
       - key: ALLOWED_ORIGINS
         sync: false
-      # Clé d'administration (cadeaux de super combo, décisions de prêt).
+      # Clé d'administration des demandes de prêt.
       # 16 caractères minimum. À garder secrète : elle donne les pleins
       # pouvoirs sur /api/admin/*.
       - key: ADMIN_KEY
-        sync: false
-      # Réglages du jeu au démarrage (facultatif). Sans cette variable, les
-      # valeurs par défaut s'appliquent : mise = 55 % du solde, séquence de
-      # 20 tours, super combo déclenché manuellement.
-      #   {"stake":{"mode":"percent","percent":0.55},"sequence":{"spins":25},
-      #    "combo":{"triggerTurn":5,"triggerTier":"minor"}}
-      - key: GAME_CONFIG_JSON
         sync: false

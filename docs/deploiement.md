@@ -80,7 +80,6 @@ supplémentaire n'est nécessaire. La sonde doit renvoyer
    | `SUPABASE_ANON_KEY` | clé « publishable » Supabase (`sb_publishable_…`) |
    | `ALLOWED_ORIGINS` | `https://cryptoloan.it.com,https://cryptoloan-git-main.vercel.app` |
    | `ADMIN_KEY` | chaîne aléatoire de 32 caractères minimum, à générer ici |
-   | `GAME_CONFIG_JSON` | vide (défauts par défaut) |
 
 3. *Apply* → déploiement. L'URL devient
    `https://cryptoloan-api.onrender.com` (c'est exactement la cible du
@@ -113,7 +112,7 @@ Dans Vercel :
    `VITE_API_URL` reste **vide** : les appels passent par `/api/...`, que Vercel
    relaie vers Render. Un seul domaine est exposé au navigateur.
 3. *Deploy*. L'URL temporaire est `https://cryptoloan-git-main.vercel.app`.
-   Tester `/jeux` (le jeu doit charger : il appelle l'API) et `/pret/demande`.
+   Tester `/pret/demande`, l’inscription, la connexion et le back-office `/admin`.
 
 > Le back-office est sur `/admin`. Il demande la clé d'administration, qui
 > n'est stockée que dans l'onglet de l'administrateur.
@@ -224,11 +223,11 @@ GitHub suffit). Elles servent pour une mise en ligne scriptée ou en CI :
 curl.exe https://cryptoloan-api.onrender.com/health
 
 # 2. le front relaie l'API
-curl.exe https://cryptoloan-git-main.vercel.app/api/game/config
+curl.exe https://cryptoloan-git-main.vercel.app/api/loan/grid
 
 # 3. le domaine final
 curl.exe https://cryptoloan.it.com/health
 ```
 
-Si `/api/game/config` renvoie du JSON depuis le domaine Vercel, toute la
+Si `/api/loan/grid` renvoie du JSON depuis le domaine Vercel, toute la
 chaîne (front → rewrite → Render → base) est opérationnelle.

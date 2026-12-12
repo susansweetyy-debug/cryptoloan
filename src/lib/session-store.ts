@@ -4,7 +4,7 @@
  * Au chargement d'une page, l'état de la session Supabase n'est connu qu'après
  * une lecture asynchrone. Les appels à l'API attendent donc ce jeton plutôt que
  * de partir sans lui : sans cela, la première requête arriverait côté serveur
- * sans identité, et le compte ne serait pas rattaché à la session de jeu.
+ * sans identité, et le compte ne serait pas rattaché à la session applicative.
  */
 
 let currentToken: string | null = null

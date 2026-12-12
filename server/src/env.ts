@@ -16,7 +16,7 @@ const schema = z.object({
    */
   ALLOWED_ORIGINS: z.string().default('http://localhost:5173'),
   /**
-   * Clé d'administration du jeu (cadeaux de super combo, réglages).
+   * Clé d'administration des demandes de prêt.
    * Absente => les routes d'administration sont désactivées sur l'instance.
    */
   ADMIN_KEY: z.string().min(16).optional(),

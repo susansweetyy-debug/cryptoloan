@@ -102,7 +102,7 @@ export const COLLATERALS: CollateralAsset[] = [
 ]
 
 export const LOAN_LIMITS = {
-  minAmountUsdc: 1_000,
+  minAmountUsdc: 500,
   maxAmountUsdc: 250_000,
   minMonths: 6,
   maxMonths: 36,

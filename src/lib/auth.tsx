@@ -4,7 +4,7 @@
  * Le front écoute les changements de session et les publie à l'application :
  * l'en-tête affiche l'état connecté, la page « Mon compte » donne les
  * informations du compte, et le jeton d'accès accompagne les appels à l'API
- * pour rattacher la session de jeu au compte authentifié.
+ * pour rattacher la session applicative au compte authentifié.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
@@ -16,7 +16,7 @@ export type AuthState = {
   user: User | null
   /** Vrai tant que la session n'est pas encore connue (chargement de page). */
   loading: boolean
-  /** Déconnexion : le compte n'est plus rattaché à la session de jeu. */
+  /** Déconnexion : le compte n'est plus rattaché à la session applicative. */
   signOut: () => Promise<void>
   /** Changement de mot de passe du compte connecté. */
   changePassword: (password: string) => Promise<void>
@@ -77,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Le jeton d'accès accompagne les appels à l'API : c'est lui qui rattache
-  // la session de jeu au compte connecté. Tant qu'il n'est pas connu, les
+  // la session applicative au compte connecté. Tant qu'il n'est pas connu, les
   // appels l'attendent au lieu de partir sans identité.
   useEffect(() => {
     if (!resolved) return
@@ -102,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         if (!supabase) return
         await supabase.auth.signOut()
-        // La session de jeu n'est plus rattachée au compte.
+        // La session applicative n'est plus rattachée au compte.
         setSessionToken(null)
       },
       changePassword: async (password: string) => {

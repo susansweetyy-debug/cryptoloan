@@ -1,14 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { translateAuthError } from '../lib/auth-errors'
-import { PayoutPanel } from '../components/game/PayoutPanel'
-import { isSoundEnabled, setSoundEnabled } from '../lib/game-audio'
-import { selfExclude } from '../lib/game-api'
+import { PayoutPanel } from '../components/loan/PayoutPanel'
 import { useT } from '../i18n'
 
 /**
- * Réglages : payout, sécurité et préférences de jeu.
+ * Réglages de versement du prêt et de sécurité du compte.
  *
  * Les fonds ne sont pas ici : ils se pilotent depuis le compte.
  */
@@ -19,13 +17,6 @@ export function SettingsPage() {
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [passwordMessage, setPasswordMessage] = useState('')
   const [passwordError, setPasswordError] = useState('')
-  const [sound, setSound] = useState(isSoundEnabled())
-  const [exclusionBusy, setExclusionBusy] = useState(false)
-  const [exclusionMessage, setExclusionMessage] = useState('')
-
-  useEffect(() => {
-    setSound(isSoundEnabled())
-  }, [])
 
   const submitPassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -48,19 +39,6 @@ export function SettingsPage() {
       )
     } finally {
       setPasswordBusy(false)
-    }
-  }
-
-  const excludeFromGame = async (durationMs: number) => {
-    setExclusionBusy(true)
-    setExclusionMessage('')
-    try {
-      await selfExclude(durationMs)
-      setExclusionMessage(t('settings.responsible.enabled'))
-    } catch (error) {
-      setExclusionMessage(error instanceof Error ? error.message : t('game.error.action'))
-    } finally {
-      setExclusionBusy(false)
     }
   }
 
@@ -118,28 +96,6 @@ export function SettingsPage() {
         <PayoutPanel />
 
         <section className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
-          <h2 className="text-[18px] font-semibold text-primary">{t('settings.responsible.title')}</h2>
-          <p className="mt-2 text-[13px] leading-5 text-secondary">{t('settings.responsible.hint')}</p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            {[
-              { id: '24h', ms: 24 * 60 * 60 * 1000 },
-              { id: '7d', ms: 7 * 24 * 60 * 60 * 1000 },
-              { id: '30d', ms: 30 * 24 * 60 * 60 * 1000 },
-            ].map((duration) => (
-              <button
-                key={duration.id}
-                onClick={() => void excludeFromGame(duration.ms)}
-                disabled={exclusionBusy}
-                className="h-10 rounded-[10px] border border-white/10 px-4 text-[13px] font-semibold text-secondary transition-colors hover:border-negative/50 hover:text-primary disabled:opacity-50"
-              >
-                {t(`game.exclude.${duration.id}`)}
-              </button>
-            ))}
-          </div>
-          {exclusionMessage && <p className="mt-4 text-[13px] text-secondary">{exclusionMessage}</p>}
-        </section>
-
-        <section className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
           <h2 className="text-[18px] font-semibold text-primary">{t('account.security.title')}</h2>
           <p className="mt-2 text-[13px] text-secondary">{t('account.security.hint')}</p>
           <form className="mt-5 space-y-4" onSubmit={submitPassword}>
@@ -171,20 +127,6 @@ export function SettingsPage() {
           </form>
         </section>
 
-        <section className="rounded-[20px] border border-white/8 bg-ink-850 p-6 sm:p-8">
-          <h2 className="text-[18px] font-semibold text-primary">{t('settings.sound.title')}</h2>
-          <p className="mt-2 text-[13px] text-secondary">{t('settings.sound.hint')}</p>
-          <button
-            onClick={() => {
-              const next = !sound
-              setSound(next)
-              setSoundEnabled(next)
-            }}
-            className="mt-5 h-11 rounded-[10px] border border-white/10 px-5 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10"
-          >
-            {sound ? t('settings.sound.on') : t('settings.sound.off')}
-          </button>
-        </section>
       </div>
     </main>
   )

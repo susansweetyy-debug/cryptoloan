@@ -195,8 +195,8 @@ Ces paramètres ne sont pas devinables : ils sont validés et regroupés dans un
 
 - **Identité de l'établissement** : raison sociale, siège, n° d'immatriculation, directeur de
   publication. Le bloc légal du footer est masqué tant que ces informations manquent.
-- **Coordonnées de contact** : WhatsApp, Telegram, Signal et e-mail sont des valeurs de
-  démonstration, remplaçables à chaud via `PATCH /api/admin/game/config` (canaux de support).
+- **Coordonnées de contact** : remplacer l’adresse e-mail de support provisoire par les
+  coordonnées officielles de l’établissement avant la mise en production.
 
 ---
 
