@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   decideAdminLoan,
-  completeAdminLoanDisbursement,
+  creditAdminLoanToBalance,
   completeAdminLoanStep,
   downloadAdminDocument,
   fetchAdminLoans,
   requestAdminLoanDocument,
   resolveAdminLoanRepayment,
   resolveAdminLoanCollateral,
-  rejectAdminLoanWithdrawal,
   LOAN_WORKFLOW_KEYS,
   type AdminLoanApplication,
 } from '../lib/loan-api'
-import { fetchAdminPlatformStatus, fetchAdminUsers, fetchAdminSettings, saveAdminSettings, rotateAdminAccessKey, type AdminPlatformStatus, type AdminUser } from '../lib/admin-users-api'
+import { fetchAdminPlatformStatus, fetchAdminUsers, fetchAdminSettings, saveAdminSettings, rotateAdminAccessKey, fetchAdminWalletRequests, fetchAdminWalletTransactions, decideAdminWalletRequest, type AdminPlatformStatus, type AdminUser, type AdminWalletRequest, type AdminWalletTransaction } from '../lib/admin-users-api'
 import { emptyPlatformSettings, type PlatformSettings, type ContactMethod, type PaymentMethod } from '../lib/platform-settings'
 import { formatPercent, formatUsdc, formatUnits } from '../lib/format'
 import { useT } from '../i18n'
@@ -81,7 +80,8 @@ export function AdminPage() {
   const [newAdminKey, setNewAdminKey] = useState('')
   const [note, setNote] = useState('')
   const [verifiedCollateralValues, setVerifiedCollateralValues] = useState<Record<string, string>>({})
-  const [disbursementReferences, setDisbursementReferences] = useState<Record<string, string>>({})
+  const [walletRequests, setWalletRequests] = useState<AdminWalletRequest[]>([])
+  const [walletTransactions, setWalletTransactions] = useState<AdminWalletTransaction[]>([])
   const [documentLabel, setDocumentLabel] = useState('')
   const [documentStep, setDocumentStep] = useState<1 | 2 | 3>(3)
   const [workflowNote, setWorkflowNote] = useState('')
@@ -90,11 +90,13 @@ export function AdminPage() {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async (key = adminKey) => {
-    const [loans, registeredUsers, platformStatus, adminSettings] = await Promise.all([fetchAdminLoans(key), fetchAdminUsers(key), fetchAdminPlatformStatus(key), fetchAdminSettings(key).catch(() => null)])
+    const [loans, registeredUsers, platformStatus, adminSettings, financialRequests, ledger] = await Promise.all([fetchAdminLoans(key), fetchAdminUsers(key), fetchAdminPlatformStatus(key), fetchAdminSettings(key).catch(() => null), fetchAdminWalletRequests(key), fetchAdminWalletTransactions(key)])
     setApplications(loans.applications)
     setUsers(registeredUsers.users)
     setPlatform(platformStatus)
     if (adminSettings) setSettings(adminSettings)
+    setWalletRequests(financialRequests.requests)
+    setWalletTransactions(ledger.transactions)
   }, [adminKey])
 
   useEffect(() => {
@@ -121,7 +123,7 @@ export function AdminPage() {
   }
 
   const signOut = () => {
-    setAuthenticated(false); setAdminKey(''); setAdminInput(''); setApplications([]); setUsers([]); setPlatform(null); setSettings(emptyPlatformSettings); setError(null); setNotice(null); setSection('dashboard')
+    setAuthenticated(false); setAdminKey(''); setAdminInput(''); setApplications([]); setUsers([]); setPlatform(null); setSettings(emptyPlatformSettings); setWalletRequests([]); setWalletTransactions([]); setError(null); setNotice(null); setSection('dashboard')
   }
 
   const run = async (fn: () => Promise<void>) => {
@@ -177,22 +179,17 @@ export function AdminPage() {
       setNotice('account.admin.notice.workflowStepCompleted')
     })
 
-  const completeDisbursement = (application: AdminLoanApplication) =>
-    run(async () => {
-      if (!application.withdrawalRequestId) throw new Error('account.admin.error.disbursementMissing')
-      const reference = disbursementReferences[application.id]?.trim() ?? ''
-      if (reference.length < 8) throw new Error('account.admin.disbursement.referenceRequired')
-      await completeAdminLoanDisbursement(adminKey, application.id, application.sessionId, application.withdrawalRequestId, reference)
-      setDisbursementReferences(refs => ({ ...refs, [application.id]: '' }))
-      await load()
-      setNotice('account.admin.notice.disbursementCompleted')
-    })
+  const creditLoan = (application: AdminLoanApplication) => run(async () => {
+    await creditAdminLoanToBalance(adminKey, application.id)
+    await load()
+    setNotice('admin.wallet.loanCredited')
+  })
 
-  const rejectWithdrawal = (application: AdminLoanApplication) => run(async () => {
-    await rejectAdminLoanWithdrawal(adminKey, application.id, note)
+  const decideWallet = (request: AdminWalletRequest, decision: 'approved' | 'rejected') => run(async () => {
+    await decideAdminWalletRequest(adminKey, request.id, decision, note)
     setNote('')
     await load()
-    setNotice('admin.withdrawal.rejected')
+    setNotice(decision === 'approved' ? 'admin.wallet.requestApproved' : 'admin.wallet.requestRejected')
   })
 
   const resolveRepayment = (application: AdminLoanApplication, decision: 'confirmed' | 'rejected') =>
@@ -223,15 +220,14 @@ export function AdminPage() {
     })
 
   const pendingKyc = applications.filter((app) => app.status === 'submitted' || app.status === 'needs_documents')
-  const pendingWithdrawals = applications.filter((app) => app.withdrawalRequestId && !app.fundedAt)
-  const pendingDeposits = applications.filter((app) => app.collateralEvidence?.status === 'pending_review')
-  const pendingPayments = applications.filter((app) => app.repaymentStatus === 'pending_review' || app.collateralEvidence?.status === 'pending_review' || (app.withdrawalRequestId && !app.fundedAt))
+  const pendingWithdrawals = walletRequests.filter((request) => request.kind === 'withdrawal' && request.status === 'pending')
+  const pendingDeposits = walletRequests.filter((request) => request.kind === 'deposit' && request.status === 'pending')
+  const pendingPayments = applications.filter((app) => app.repaymentStatus === 'pending_review' || app.collateralEvidence?.status === 'pending_review')
   const sectionApplications = applications.filter((app) => {
     if (section === 'applications') return true
     if (section === 'kyc') return app.status === 'submitted' || app.status === 'needs_documents'
     if (section === 'payments') return false
-    if (section === 'deposits') return Boolean(app.collateralEvidence)
-    if (section === 'withdrawals') return Boolean(app.withdrawalRequestId)
+    if (section === 'deposits' || section === 'withdrawals') return false
     return false
   })
   const updateContact = (id: string, patch: Partial<ContactMethod>) => setSettings(current => ({ ...current, contacts: current.contacts.map(item => item.id === id ? { ...item, ...patch } : item) }))
@@ -350,7 +346,7 @@ export function AdminPage() {
             {selectedUser && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setSelectedUser(null)}><section className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#11111b] p-6" onClick={event => event.stopPropagation()}><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">{selectedUser.firstName} {selectedUser.lastName}</h2><button onClick={() => setSelectedUser(null)} aria-label="Close" className="rounded border border-white/15 px-3 py-1">×</button></div><dl className="mt-5 grid gap-3 text-sm"><div><dt className="text-white/45">User ID</dt><dd className="break-all">{selectedUser.id}</dd></div><div><dt className="text-white/45">Email</dt><dd>{selectedUser.email || '—'}</dd></div><div><dt className="text-white/45">Phone</dt><dd>{selectedUser.phone || '—'}</dd></div><div><dt className="text-white/45">Created</dt><dd>{new Date(selectedUser.createdAt).toLocaleString(getLocaleTag())}</dd></div><div><dt className="text-white/45">Last sign in</dt><dd>{selectedUser.lastSignInAt ? new Date(selectedUser.lastSignInAt).toLocaleString(getLocaleTag()) : '—'}</dd></div></dl><h3 className="mt-5 border-t border-white/10 pt-4 text-sm font-semibold">{t('admin.nav.applications')}</h3>{applications.filter(app => app.accountId === selectedUser.id).map(app => <p key={app.id} className="mt-2 flex justify-between gap-3 text-xs"><span>{formatUsdc(app.amount)} · {t(STATUS_LABEL[app.status])}</span><span className="text-white/45">{new Date(app.createdAt).toLocaleDateString(getLocaleTag())}</span></p>)}{!applications.some(app => app.accountId === selectedUser.id) && <p className="mt-2 text-xs text-white/45">{t('account.admin.applications.empty')}</p>}</section></div>}
 
             {/* Demandes de prêt */}
-            <section className={['applications', 'kyc', 'deposits', 'withdrawals'].includes(section) ? 'mt-1' : 'hidden'}>
+            <section className={['applications', 'kyc'].includes(section) ? 'mt-1' : 'hidden'}>
               <h2 className="text-[18px] font-semibold text-primary">
                 {t('admin.section.records', { section: sectionTitle, count: sectionApplications.length })}
               </h2>
@@ -458,13 +454,10 @@ export function AdminPage() {
                           <button type="button" onClick={() => completeWorkflow(application)} disabled={busy || !workflowNote.trim()} className="mt-3 h-9 rounded-[9px] bg-brand px-4 text-[12px] font-semibold text-primary disabled:opacity-50">{t('account.admin.workflow.complete', { step: application.workflowStep })}</button>
                         </div>
                       )}
-                      {application.status === 'approved' && application.workflowStep === 8 && application.withdrawalRequestId && (
+                      {application.status === 'approved' && application.workflowStep >= 8 && !application.fundedAt && application.accountId && (
                         <div className="mt-4 border-t border-white/8 pt-3">
-                          {application.withdrawalAddress && <p className="text-[11px] text-secondary">{t('account.admin.workflow.disbursementAddress')} · {formatUsdc(application.amount)}<code className="mt-1 block break-all rounded bg-white/[0.04] p-2 text-[10px] text-primary">{application.withdrawalAddress}</code></p>}
-                          <input value={disbursementReferences[application.id] ?? ''} onChange={e => setDisbursementReferences(refs => ({ ...refs, [application.id]: e.target.value }))} className="mt-3 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" placeholder={t('account.admin.disbursement.referencePlaceholder')} />
-                          <button type="button" onClick={() => completeDisbursement(application)} disabled={busy || (disbursementReferences[application.id]?.trim().length ?? 0) < 8} className="mt-3 h-9 rounded-[9px] bg-positive px-4 text-[12px] font-semibold text-ink-950 disabled:opacity-50">{t('account.admin.workflow.confirmDisbursement')}</button>
-                          <input value={note} onChange={e => setNote(e.target.value)} className="mt-3 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" placeholder={t('account.admin.note.label')} />
-                          <button type="button" onClick={() => rejectWithdrawal(application)} disabled={busy} className="mt-2 h-9 rounded-[9px] border border-negative/30 px-4 text-[12px] font-semibold text-negative disabled:opacity-50">{t('admin.withdrawal.reject')}</button>
+                          <p className="text-[12px] text-secondary">{t('admin.wallet.creditLoanInfo', { amount: formatUsdc(application.amount) })}</p>
+                          <button type="button" onClick={() => creditLoan(application)} disabled={busy} className="mt-3 h-9 rounded-[9px] bg-positive px-4 text-[12px] font-semibold text-ink-950 disabled:opacity-50">{t('admin.wallet.creditLoan')}</button>
                         </div>
                       )}
                     </section>
@@ -577,11 +570,13 @@ export function AdminPage() {
               </div>
             </section>
 
+            {(section === 'deposits' || section === 'withdrawals') && <section className="mt-1"><h2 className="text-[18px] font-semibold">{t('admin.section.records', { section: sectionTitle, count: walletRequests.filter(request => request.kind === (section === 'deposits' ? 'deposit' : 'withdrawal')).length })}</h2><p className="mt-1 text-[12px] text-muted">{t('admin.wallet.queueHint')}</p><div className="mt-4 space-y-3">{walletRequests.filter(request => request.kind === (section === 'deposits' ? 'deposit' : 'withdrawal')).map(request => <WalletRequestCard key={request.id} request={request} user={users.find(user => user.id === request.account_id)} note={note} onNote={setNote} onDecision={decision => decideWallet(request, decision)} busy={busy} labels={{pending: t('admin.wallet.status.pending'), approved: t('admin.wallet.status.approved'), rejected: t('admin.wallet.status.rejected'), approve: t('admin.wallet.approve'), reject: t('admin.wallet.reject')}} />)}{walletRequests.filter(request => request.kind === (section === 'deposits' ? 'deposit' : 'withdrawal')).length === 0 && <p className="text-sm text-muted">{t('admin.wallet.empty')}</p>}</div></section>}
+
             <section className={section === 'transactions' ? 'mt-1 rounded-[14px] border border-white/8 bg-[#101019] p-5' : 'hidden'}>
               <h2 className="text-[15px] font-semibold">{t('admin.transactions.title')}</h2>
               <p className="mt-1 text-[11px] text-white/45">{t('admin.transactions.hint')}</p>
-              <ol className="mt-5 space-y-3">{applications.flatMap(app => app.history.map(event => ({ ...event, app }))).sort((a, b) => b.at - a.at).slice(0, 100).map((event, index) => <li key={`${event.app.id}-${event.at}-${index}`} className="flex gap-3 border-t border-white/6 pt-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-violet-400"/><div className="min-w-0 flex-1"><p className="text-[12px] text-white/80">{event.label}</p><p className="mt-1 text-[10px] text-white/40">{event.app.applicant.fullName} · {event.app.id}</p></div><time className="shrink-0 text-[10px] text-white/40">{new Date(event.at).toLocaleString(getLocaleTag())}</time></li>)}</ol>
-              {applications.length === 0 && <p className="mt-4 text-[12px] text-white/40">{t('admin.transactions.empty')}</p>}
+              <ol className="mt-5 space-y-3">{walletTransactions.map(tx => <li key={tx.id} className="flex flex-wrap gap-3 border-t border-white/6 pt-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-violet-400"/><div className="min-w-0 flex-1"><p className="text-[12px] text-white/80">{t(`admin.wallet.transaction.${tx.kind}`)} · {formatUsdc(tx.amount)}</p><p className="mt-1 break-all text-[10px] text-white/40">{users.find(user => user.id === tx.account_id)?.email ?? tx.account_id} · {tx.reference || tx.application_id || '—'}{tx.dueApplied > 0 ? ` · ${t('admin.wallet.appliedToDue')}: ${formatUsdc(tx.dueApplied)}` : ''}</p></div><time className="shrink-0 text-[10px] text-white/40">{new Date(tx.created_at).toLocaleString(getLocaleTag())}</time></li>)}</ol>
+              {walletTransactions.length === 0 && <p className="mt-4 text-[12px] text-white/40">{t('admin.transactions.empty')}</p>}
             </section>
 
             <section className={section === 'payments' ? 'mt-1 max-w-[1050px]' : 'hidden'}>
@@ -632,4 +627,17 @@ function QuickAction({ title, count, onClick }: { title: string; count: number; 
 
 function StatusCard({ label, value, good }: { label: string; value: string; good: boolean }) {
   return <article className="rounded-[12px] border border-white/8 bg-[#101019] p-4"><p className="text-[11px] text-white/45">{label}</p><p className={`mt-2 flex items-center gap-2 text-[13px] font-semibold ${good ? 'text-emerald-300' : 'text-amber-300'}`}><span className={`h-2 w-2 rounded-full ${good ? 'bg-emerald-400' : 'bg-amber-400'}`} />{value}</p></article>
+}
+
+function WalletRequestCard({ request, user, note, onNote, onDecision, busy, labels }: {
+  request: AdminWalletRequest
+  user?: AdminUser
+  note: string
+  onNote: (value: string) => void
+  onDecision: (decision: 'approved' | 'rejected') => void
+  busy: boolean
+  labels: { pending: string; approved: string; rejected: string; approve: string; reject: string }
+}) {
+  const t = useT()
+  return <article className="rounded-[14px] border border-white/8 bg-[#101019] p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">{formatUsdc(request.amount)} · {user?.email || request.account_id}</h3><p className="mt-1 text-xs text-white/50">{request.method_id} · {new Date(request.created_at).toLocaleString(getLocaleTag())}</p></div><span className={`rounded-full px-3 py-1 text-[11px] ${request.status === 'pending' ? 'bg-amber-400/10 text-amber-300' : request.status === 'approved' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-rose-400/10 text-rose-300'}`}>{labels[request.status]}</span></div><dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2"><div><dt className="text-white/40">{t('admin.wallet.reference')}</dt><dd className="mt-1 break-all">{request.reference}</dd></div>{request.destination && <div><dt className="text-white/40">{t('admin.wallet.destination')}</dt><dd className="mt-1 break-all">{request.destination}</dd></div>}</dl>{request.admin_note && <p className="mt-3 text-xs text-white/60">{request.admin_note}</p>}{request.status === 'pending' && <div className="mt-4 border-t border-white/8 pt-3"><input value={note} onChange={e => onNote(e.target.value)} placeholder={t('admin.wallet.adminNote')} className="h-9 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 text-xs"/><div className="mt-2 flex gap-2"><button disabled={busy} onClick={() => onDecision('approved')} className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-black disabled:opacity-50">{labels.approve}</button><button disabled={busy} onClick={() => onDecision('rejected')} className="rounded-lg border border-rose-500/30 px-4 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">{labels.reject}</button></div></div>}</article>
 }

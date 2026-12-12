@@ -119,6 +119,7 @@ export type LoanApplication = {
   monthly: number
   /** Capital + intérêts, en USDC. */
   totalDue: number
+  remainingDueCents?: number
   /** Valeur de garantie exigée, en USDC. */
   collateralRequired: number
   /** Quantité de garantie exigée, dans l'unité de l'actif. */
@@ -182,6 +183,7 @@ export async function loadPersistedApplications(): Promise<void> {
     app.dueAt ??= null
     app.disbursementReference ??= null
     app.repaymentStatus ??= app.workflowStep >= 9 ? 'due' : 'not_funded'
+    app.remainingDueCents ??= app.repaymentStatus === 'repaid' ? 0 : Math.round((app.totalDue ?? 0) * 100)
     if (app.workflowStep >= 9 && !app.fundedAt) {
       app.fundedAt = app.updatedAt || app.createdAt
       const due = new Date(app.fundedAt)
@@ -568,7 +570,8 @@ export function loanView(app: LoanApplication) {
     disbursementReference: app.disbursementReference,
     fundedAt: app.fundedAt,
     dueAt: app.dueAt,
-    amountDue: repaymentStatus === 'repaid' ? 0 : app.totalDue,
+    remainingDueCents: app.remainingDueCents ?? Math.round(app.totalDue * 100),
+    amountDue: repaymentStatus === 'repaid' ? 0 : (app.remainingDueCents ?? Math.round(app.totalDue * 100)) / 100,
     repaymentStatus,
     repaymentReference: app.repaymentReference,
     repaymentNote: app.repaymentNote,
@@ -581,6 +584,31 @@ export function loanView(app: LoanApplication) {
     decisionNote: app.decisionNote,
     history: app.history,
   }
+}
+
+/** Reconcile the in-memory application cache with the authoritative debt ledger. */
+export async function refreshAccountDebts(accountId: string): Promise<void> {
+  const { data, error } = await supabase.from('loan_debts').select('application_id,remaining_due_cents,status,due_at').eq('account_id', accountId)
+  if (error) throw new Error('Impossible de synchroniser les dettes du compte.')
+  for (const row of data ?? []) {
+    const app = applications.get(row.application_id)
+    if (!app) continue
+    app.remainingDueCents = Number(row.remaining_due_cents)
+    app.dueAt = row.due_at ? new Date(row.due_at).getTime() : app.dueAt
+    if (row.status === 'paid' || Number(row.remaining_due_cents) === 0) app.repaymentStatus = 'repaid'
+    else if (app.repaymentStatus === 'repaid') app.repaymentStatus = 'due'
+  }
+}
+
+export async function refreshPersistedApplication(applicationId: string): Promise<LoanApplication | undefined> {
+  const { data, error } = await supabase.from('loan_applications').select('payload').eq('id', applicationId).maybeSingle()
+  if (error) throw new Error('Impossible de recharger la demande de prêt.')
+  if (!data?.payload) return undefined
+  const fresh = data.payload as LoanApplication
+  const existing = applications.get(applicationId)
+  if (existing) Object.assign(existing, fresh)
+  else applications.set(applicationId, fresh)
+  return existing ?? fresh
 }
 
 /** Vue destinée à l'administration. */
@@ -1103,6 +1131,8 @@ export function resolveLoanRepayment(applicationId: string, decision: 'confirmed
   app.repaymentAdminNote = String(adminNote ?? '').trim().slice(0, 600) || null
   if (decision === 'confirmed') {
     app.repaymentStatus = 'repaid'
+    app.remainingDueCents = 0
+    app.dueAt = null
     track(app, 'Remboursement confirmé par l’administration')
     notify(app, 'withdrawal', 'Remboursement confirmé', 'Votre remboursement est confirmé. Votre nouveau plafond de crédit est maintenant disponible sous réserve d’une nouvelle approbation.')
   } else {

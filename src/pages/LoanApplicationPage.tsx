@@ -4,9 +4,6 @@ import { LoanRequests } from '../components/pret/LoanRequests'
 import { LoanWizard } from '../components/pret/LoanWizard'
 import {
   fetchLoanApplications,
-  requestLoanWithdrawal,
-  fetchLoanSession,
-  type LoanSessionState,
   type LoanApplication,
 } from '../lib/loan-api'
 import { useT } from '../i18n'
@@ -14,12 +11,7 @@ import { supabase } from '../lib/supabase'
 
 export function LoanApplicationPage() {
   const [applications, setApplications] = useState<LoanApplication[]>([])
-  const [session, setSession] = useState<LoanSessionState | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [withdrawFor, setWithdrawFor] = useState<LoanApplication | null>(null)
-  const [withdrawPassword, setWithdrawPassword] = useState('')
   const [authenticated, setAuthenticated] = useState<boolean | null>(null)
 
   const t = useT()
@@ -33,7 +25,6 @@ export function LoanApplicationPage() {
     refresh().catch((e) =>
       setError(e instanceof Error ? e.message : t('loan.application.error.serviceUnavailable')),
     )
-    fetchLoanSession().then(setSession).catch(() => undefined)
   }, [refresh, t])
 
   useEffect(() => {
@@ -53,34 +44,6 @@ export function LoanApplicationPage() {
       listener.subscription.unsubscribe()
     }
   }, [])
-
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-    try {
-      await fn()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t('loan.application.error.actionFailed'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const askWithdrawal = (target: LoanApplication) => {
-    setWithdrawFor(target)
-    setWithdrawPassword('')
-    setError(null)
-  }
-
-  const confirmWithdrawal = () =>
-    run(async () => {
-      if (!withdrawFor) return
-      await requestLoanWithdrawal(withdrawFor.id, withdrawPassword)
-      setWithdrawFor(null)
-      await refresh()
-      setNotice(t('loan.application.notice.withdrawalRequested'))
-    })
 
   return (
     <main className="bg-ink-900 pb-24 pt-10">
@@ -124,74 +87,15 @@ export function LoanApplicationPage() {
           <LoanRequests
             applications={applications}
             onChanged={refresh}
-            busy={busy}
-            onRequestWithdrawal={askWithdrawal}
           />
         </div>
 
-        {(error || notice) && (
-          <p role={error ? 'alert' : undefined} className={`mt-4 text-[13px] font-medium ${error ? 'text-negative' : 'text-positive'}`}>
-            {error || notice}
+        {error && (
+          <p role="alert" className="mt-4 text-[13px] font-medium text-negative">
+            {error}
           </p>
         )}
 
-        {withdrawFor && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-            onClick={(event) => { if (event.target === event.currentTarget) setWithdrawFor(null) }}
-          >
-            <section role="dialog" aria-modal="true" aria-labelledby="loan-withdraw-title" className="w-full max-w-md rounded-[16px] border border-white/10 bg-ink-850 p-5 shadow-2xl">
-              <h2 id="loan-withdraw-title" className="text-[18px] font-semibold text-primary">
-                {t('loan.application.withdrawal.title')}
-              </h2>
-              <p className="mt-2 text-[12px] leading-5 text-secondary">
-                {t('loan.application.withdrawal.hint')}
-              </p>
-              {session?.payout.configured ? (
-                <p className="mt-3 rounded-[10px] border border-positive/25 bg-positive/[0.05] p-3 text-[12px] leading-4 text-secondary">
-                  {t('loan.application.withdrawal.addressSaved', { address: session.payout.address })}
-                </p>
-              ) : (
-                <div className="mt-3 rounded-[10px] border border-amber-300/25 bg-amber-300/[0.04] p-3 text-[12px] leading-4 text-secondary">
-                  {t('loan.application.withdrawal.addressMissing')}{' '}
-                  <Link to="/reglages" className="font-semibold text-brand-light hover:underline">
-                    {t('loan.application.withdrawal.openAccount')} →
-                  </Link>
-                </div>
-              )}
-              <label className="mt-4 block text-[11px] text-secondary" htmlFor="loan-withdraw-password">
-                {t('loan.application.withdrawal.passwordLabel')}
-              </label>
-              <input
-                id="loan-withdraw-password"
-                type="password"
-                autoComplete="current-password"
-                className="mt-2 h-10 w-full rounded-[10px] border border-white/10 bg-white/[0.03] px-3 text-[14px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none"
-                value={withdrawPassword}
-                onChange={(event) => setWithdrawPassword(event.target.value)}
-                placeholder={t('loan.application.withdrawal.passwordPlaceholder')}
-              />
-              {error && <p role="alert" className="mt-3 text-[12px] font-medium text-negative">{error}</p>}
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  onClick={confirmWithdrawal}
-                  disabled={busy || !session?.payout.configured}
-                  className="h-10 flex-1 rounded-[10px] bg-brand text-[13px] font-semibold text-primary disabled:opacity-50"
-                >
-                  {t('loan.application.withdrawal.confirm')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWithdrawFor(null)}
-                  className="h-10 rounded-[10px] border border-white/12 px-4 text-[13px] font-semibold text-secondary"
-                >
-                  {t('loan.application.withdrawal.cancel')}
-                </button>
-              </div>
-            </section>
-          </div>
-        )}
       </div>
     </main>
   )

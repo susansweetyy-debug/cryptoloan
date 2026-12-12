@@ -17,12 +17,10 @@ import { fetchPublicPlatformSettings, type PaymentMethod } from '../../lib/platf
 export function LoanRequests({
   applications,
   onChanged,
-  onRequestWithdrawal,
   busy = false,
 }: {
   applications: LoanApplication[]
   onChanged: () => void
-  onRequestWithdrawal?: (loan: LoanApplication) => void
   busy?: boolean
 }) {
   const [error, setError] = useState<string | null>(null)
@@ -245,11 +243,7 @@ export function LoanRequests({
               </div>
             )}
 
-            {application.status === 'approved' && application.product === 'starter' && application.workflowStep >= 8 && !application.withdrawalRequestId && onRequestWithdrawal && (
-              <button type="button" onClick={() => onRequestWithdrawal(application)} disabled={busy} className="mt-4 h-10 w-full rounded-[10px] bg-brand text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50">
-                {t('loan.requests.action.requestWithdrawal', { amount: formatUsdc(application.amount) })}
-              </button>
-            )}
+            {application.status === 'approved' && application.workflowStep >= 8 && !application.fundedAt && <p className="mt-4 rounded-lg border border-white/8 bg-white/[0.02] p-3 text-xs text-secondary">{t('loan.requests.awaitingBalanceCredit')}</p>}
 
             {application.status === 'approved' && application.workflowStep >= 8 && application.collateral && (
               <div className="mt-4 rounded-[12px] border border-positive/25 bg-positive/[0.05] p-4">
@@ -260,18 +254,7 @@ export function LoanRequests({
                     symbol: application.collateral.symbol,
                   })}
                 </p>
-                {!application.withdrawalRequestId && onRequestWithdrawal && (
-                  <button
-                    type="button"
-                    onClick={() => onRequestWithdrawal(application)}
-                    disabled={busy}
-                    className="mt-3 h-10 w-full rounded-[10px] bg-brand text-[13px] font-semibold text-primary transition-opacity hover:opacity-90 disabled:opacity-50"
-                  >
-                    {t('loan.requests.action.requestWithdrawal', {
-                      amount: formatUsdc(application.amount),
-                    })}
-                  </button>
-                )}
+                {!application.withdrawalRequestId && !application.fundedAt && <p className="mt-3 text-xs text-secondary">{t('loan.requests.awaitingBalanceCredit')}</p>}
               </div>
             )}
 

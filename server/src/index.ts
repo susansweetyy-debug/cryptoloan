@@ -8,6 +8,8 @@ import { adminLoanRouter, loanRouter } from './loan/routes.js'
 import { loadPersistedApplications } from './loan/applications.js'
 import { sweepSessions } from './sessions.js'
 import { loadPlatformSettings, requireAdmin, rotateAdminKey, savePlatformSettings, type PlatformSettings } from './admin-settings.js'
+import { listWalletRequests, listWalletTransactions, resolveWalletRequest } from './wallet.js'
+import { refreshAccountDebts } from './loan/applications.js'
 
 const app = express()
 
@@ -133,6 +135,25 @@ app.get('/api/admin/platform', (_req, res) => {
 app.get('/api/admin/settings', async (_req, res) => {
   try { res.json({ settings: await loadPlatformSettings() }) }
   catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : 'Configuration indisponible.' }) }
+})
+app.get('/api/admin/wallet/requests', async (req, res) => {
+  try {
+    const kind = req.query.kind === 'deposit' || req.query.kind === 'withdrawal' ? req.query.kind : undefined
+    res.json({ requests: await listWalletRequests(kind) })
+  } catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : 'Demandes indisponibles.' }) }
+})
+app.post('/api/admin/wallet/requests/:id/decision', async (req, res) => {
+  const decision = req.body?.decision === 'approved' || req.body?.decision === 'rejected' ? req.body.decision : null
+  if (!decision) { res.status(400).json({ error: 'Décision invalide.' }); return }
+  try {
+    const result = await resolveWalletRequest(req.params.id, decision, String(req.body?.note ?? ''))
+    if (result.request.kind === 'deposit' && result.request.account_id) await refreshAccountDebts(result.request.account_id)
+    res.json(result)
+  } catch (error) { res.status(409).json({ error: error instanceof Error ? error.message : 'Impossible de traiter la demande.' }) }
+})
+app.get('/api/admin/wallet/transactions', async (_req, res) => {
+  try { res.json({ transactions: await listWalletTransactions() }) }
+  catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : 'Transactions indisponibles.' }) }
 })
 app.put('/api/admin/settings', async (req, res) => {
   try { res.json({ settings: await savePlatformSettings(req.body as PlatformSettings) }) }

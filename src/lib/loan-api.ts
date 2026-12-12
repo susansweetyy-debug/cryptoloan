@@ -35,13 +35,19 @@ export type LoanCreditProfile = {
 }
 export type LoanAccountSummary = {
   availableBalance: number
+  balance: number
   pendingPayout: number
+  amountDue: number
   creditLevel: number
   creditLimit: number
   repaidLoans: number
   canApply: boolean
   activeLoan: LoanApplication | null
+  walletRequests: LoanWalletRequest[]
+  walletTransactions: LoanWalletTransaction[]
 }
+export type LoanWalletRequest = { id: string; kind: 'deposit' | 'withdrawal'; amount: number; method_id: string; reference: string; destination: string | null; status: 'pending' | 'approved' | 'rejected'; admin_note: string | null; created_at: string; resolved_at: string | null }
+export type LoanWalletTransaction = { id: string; kind: 'deposit' | 'withdrawal' | 'loan_disbursement' | 'external_loan_repayment'; amount: number; dueApplied: number; balanceAfter: number; reference: string | null; created_at: string }
 export async function fetchLoanCreditProfile(): Promise<LoanCreditProfile> {
   const { profile } = await apiFetch<{ profile: LoanCreditProfile }>('/api/loan/profile', { credentials: 'include' })
   return profile
@@ -182,6 +188,14 @@ export async function submitLoanRepayment(
   return apiFetch(`/api/loan/applications/${applicationId}/repayment`, {
     method: 'POST', credentials: 'include', body: { reference, note },
   })
+}
+
+export async function submitWalletDeposit(input: { amount: number; methodId: string; reference: string }): Promise<{ request: LoanWalletRequest }> {
+  return apiFetch('/api/loan/wallet/deposits', { method: 'POST', credentials: 'include', body: input })
+}
+
+export async function submitWalletWithdrawal(input: { amount: number; password: string; reference: string }): Promise<{ request: LoanWalletRequest }> {
+  return apiFetch('/api/loan/wallet/withdrawals', { method: 'POST', credentials: 'include', body: input })
 }
 
 export async function submitLoanCollateralEvidence(
@@ -330,6 +344,10 @@ export async function completeAdminLoanDisbursement(
     headers: { 'x-admin-key': adminKey },
     body: { sessionId, requestId, transactionReference },
   })
+}
+
+export async function creditAdminLoanToBalance(adminKey: string, applicationId: string): Promise<{ application: LoanApplication; balance: number }> {
+  return apiFetch(`/api/admin/loan/applications/${applicationId}/credit`, { method: 'POST', headers: { 'x-admin-key': adminKey }, body: {} })
 }
 
 export async function rejectAdminLoanWithdrawal(adminKey: string, applicationId: string, note = ''): Promise<{ application: LoanApplication }> {

@@ -75,6 +75,11 @@ export function setPayoutSettings(session: UserSession, methodId: string, addres
   session.payout = { methodId, address: clean, passwordHash: hashPassword(password), updatedAt: Date.now() }
   return payoutView(session)
 }
+export function authorizePayout(session: UserSession, password: string) {
+  if (!session.payout.address || !session.payout.passwordHash) throw new PayoutError('PAYOUT_NOT_SET', 'Configurez un moyen de versement dans les réglages de votre compte.')
+  if (!verifyPassword(String(password ?? ''), session.payout.passwordHash)) throw new PayoutError('PASSWORD_INVALID', 'Mot de passe de retrait incorrect.')
+  return { methodId: session.payout.methodId, address: session.payout.address }
+}
 export function requestLoanWithdrawal(session: UserSession, amount: number, password: string, loanApplicationId: string): PaymentRequest {
   if (!session.payout.address || !session.payout.passwordHash) throw new PayoutError('PAYOUT_NOT_SET', 'Renseignez votre adresse de portefeuille et votre mot de passe de retrait.')
   if (!verifyPassword(String(password ?? ''), session.payout.passwordHash)) throw new PayoutError('PASSWORD_INVALID', 'Mot de passe de retrait incorrect.')

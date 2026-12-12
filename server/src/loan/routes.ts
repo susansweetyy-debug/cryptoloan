@@ -14,11 +14,11 @@ import { Router, type Request, type Response } from 'express'
 import multer from 'multer'
 import { loadPlatformSettings, requireAdmin } from '../admin-settings.js'
 import { handle, sessionOf } from '../http.js'
-import { findSessionById, requestLoanWithdrawal as createLoanWithdrawal, setPayoutSettings, type UserSession } from '../sessions.js'
+import { authorizePayout, findSessionById, setPayoutSettings, type UserSession } from '../sessions.js'
+import { getWallet, submitWalletRequest, creditLoanToWallet, recordExternalLoanRepayment } from '../wallet.js'
 import {
   activeLoanView,
   attachDocument,
-  completeLoanDisbursement,
   completeWorkflowStep,
   creditProfile,
   createApplication,
@@ -33,8 +33,8 @@ import {
   markNotificationsRead,
   persistApplication,
   requestDocument,
-  requestLoanWithdrawal,
-  restoreFrozenAmount,
+  refreshAccountDebts,
+  refreshPersistedApplication,
   requestLoanRepayment,
   requestCollateralEvidence,
   resolveLoanRepayment,
@@ -121,14 +121,32 @@ loanRouter.get(
     const session = withSession(req, res)
     const accountId = session.account?.id ?? null
     const records = listApplicationsFor(session.id, accountId)
+    if (accountId) await refreshAccountDebts(accountId)
     const applications = records.map(loanView)
     const loan = activeLoanView(session.id, accountId)
-    const account = accountId ? loanAccountSummary(session.id, accountId) : null
+    const wallet = accountId ? await getWallet(accountId) : null
+    const account = accountId ? { ...loanAccountSummary(session.id, accountId), availableBalance: wallet?.availableBalance ?? 0, balance: wallet?.balance ?? 0, pendingPayout: wallet?.reservedWithdrawals ?? 0, amountDue: wallet?.amountDue ?? 0, walletRequests: wallet?.requests ?? [], walletTransactions: wallet?.transactions ?? [] } : null
     const unread = markNotificationsRead(session.id, accountId)
     await Promise.all(records.map(persistApplication))
     res.json({ applications, loan, unread, account })
   }),
 )
+
+loanRouter.post('/wallet/deposits', handle(async (req, res) => {
+  const session = withSession(req, res)
+  if (!session.account?.id) { res.status(401).json({ error: 'Connectez-vous pour demander un dépôt.' }); return }
+  const request = await submitWalletRequest({ accountId: session.account.id, kind: 'deposit', amount: Number(req.body?.amount), methodId: String(req.body?.methodId ?? ''), reference: String(req.body?.reference ?? '') })
+  res.json({ request })
+}))
+
+loanRouter.post('/wallet/withdrawals', handle(async (req, res) => {
+  const session = withSession(req, res)
+  if (!session.account?.id) { res.status(401).json({ error: 'Connectez-vous pour demander un retrait.' }); return }
+  session.payout = await loadPayoutProfile(session.account.id)
+  const payout = authorizePayout(session, String(req.body?.password ?? ''))
+  const request = await submitWalletRequest({ accountId: session.account.id, kind: 'withdrawal', amount: Number(req.body?.amount), methodId: payout.methodId, reference: String(req.body?.reference ?? ''), destination: payout.address })
+  res.json({ request })
+}))
 
 /** Envoi d'une demande : le client remplit et confirme en une seule fois. */
 loanRouter.post(
@@ -259,36 +277,6 @@ loanRouter.post(
     })
     await persistApplication(application)
     res.json({ application: loanView(application), loan: activeLoanView(session.id, session.account.id) })
-  }),
-)
-
-/** Demande de retrait du montant du prêt (garantie constituée). */
-loanRouter.post(
-  '/applications/:id/withdrawal',
-  handle(async (req, res) => {
-    const session = withSession(req, res)
-    if (!session.account?.id) {
-      res.status(401).json({ error: 'Connectez-vous pour demander un versement.', code: 'AUTHENTICATION_REQUIRED' })
-      return
-    }
-    session.payout = await loadPayoutProfile(session.account.id)
-    const activePayoutMethods = (await loadPlatformSettings()).payoutMethods
-    if (!activePayoutMethods.some((method) => method.id === session.payout.methodId && method.active)) {
-      res.status(400).json({ error: 'Votre moyen de versement est désactivé. Choisissez-en un autre dans les paramètres de votre compte.' })
-      return
-    }
-    const result = requestLoanWithdrawal(
-      session,
-      req.params.id,
-      (target, amount) => createLoanWithdrawal(target, amount, String(req.body?.password ?? ''), req.params.id),
-      session.account.id,
-    )
-    await persistApplication(result.application)
-    res.json({
-      application: loanView(result.application),
-      request: result.request,
-      loan: activeLoanView(session.id, session.account?.id ?? null),
-    })
   }),
 )
 
@@ -430,31 +418,17 @@ adminLoanRouter.post(
   }),
 )
 
-/** Clôture l'étape finale une fois le retrait du prêt approuvé. */
+/** Crédit atomique du prêt sur le solde unique du compte. */
 adminLoanRouter.post(
   '/applications/:id/disbursement',
   handle(async (req, res) => {
-    const application = completeLoanDisbursement(
-      req.params.id,
-      String(req.body?.requestId ?? ''),
-      String(req.body?.transactionReference ?? ''),
-    )
-    await persistApplication(application)
-    res.json({ application: loanView(application) })
+    const application = findApplication(req.params.id)
+    if (!application?.accountId) { res.status(404).json({ error: 'Demande liée à aucun compte utilisateur.', code: 'APPLICATION_ACCOUNT_UNKNOWN' }); return }
+    const result = await creditLoanToWallet(application.id)
+    const refreshed = await refreshPersistedApplication(application.id)
+    res.json({ application: loanView(refreshed ?? application), balance: result.balanceCents / 100 })
   }),
 )
-
-adminLoanRouter.post('/applications/:id/withdrawal/reject', handle(async (req, res) => {
-  const existing = findApplication(req.params.id)
-  if (!existing) { res.status(404).json({ error: 'Demande introuvable.', code: 'APPLICATION_UNKNOWN' }); return }
-  if (!existing.withdrawalRequestId || existing.fundedAt) { res.status(409).json({ error: 'Aucun retrait en attente pour cette demande.', code: 'WITHDRAWAL_NOT_PENDING' }); return }
-  const application = restoreFrozenAmount(req.params.id)
-  if (!application) { res.status(404).json({ error: 'Demande introuvable.', code: 'APPLICATION_UNKNOWN' }); return }
-  const cleanNote = String(req.body?.note ?? '').trim().slice(0, 500)
-  if (cleanNote) application.decisionNote = cleanNote
-  await persistApplication(application)
-  res.json({ application: loanView(application) })
-}))
 
 adminLoanRouter.post('/applications/:id/repayment', handle(async (req, res) => {
   const decision = req.body?.decision === 'confirmed' ? 'confirmed' : req.body?.decision === 'rejected' ? 'rejected' : null
@@ -468,7 +442,19 @@ adminLoanRouter.post('/applications/:id/repayment', handle(async (req, res) => {
     typeof req.body?.note === 'string' ? req.body.note : undefined,
   )
   await persistApplication(application)
+  if (decision === 'confirmed') {
+    await recordExternalLoanRepayment(application)
+    await refreshAccountDebts(application.accountId ?? '')
+  }
   res.json({ application: loanView(application) })
+}))
+
+adminLoanRouter.post('/applications/:id/credit', handle(async (req, res) => {
+  const application = findApplication(req.params.id)
+  if (!application || !application.accountId) { res.status(404).json({ error: 'Demande liée à aucun compte utilisateur.', code: 'APPLICATION_ACCOUNT_UNKNOWN' }); return }
+  const credited = await creditLoanToWallet(application.id)
+  await refreshPersistedApplication(application.id)
+  res.json({ application: loanView(application), balance: credited.balanceCents / 100 })
 }))
 
 adminLoanRouter.post('/applications/:id/collateral', handle(async (req, res) => {
