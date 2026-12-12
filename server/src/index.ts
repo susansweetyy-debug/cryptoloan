@@ -7,6 +7,7 @@ import { supabase } from './supabase.js'
 import { adminLoanRouter, loanRouter } from './loan/routes.js'
 import { loadPersistedApplications } from './loan/applications.js'
 import { sweepSessions } from './sessions.js'
+import { loadPlatformSettings, requireAdmin, rotateAdminKey, savePlatformSettings, type PlatformSettings } from './admin-settings.js'
 
 const app = express()
 
@@ -73,20 +74,19 @@ app.use('/api/loan', (req, res, next) => {
 })
 
 app.use('/api/loan', loanRouter)
+app.get('/api/public/settings', async (_req, res) => {
+  try {
+    const settings = await loadPlatformSettings()
+    res.json({ contacts: settings.contacts.filter((contact) => contact.active), depositMethods: settings.depositMethods.filter((method) => method.active), payoutMethods: settings.payoutMethods.filter((method) => method.active), details: settings.details })
+  } catch (error) {
+    res.status(503).json({ error: error instanceof Error ? error.message : 'Configuration indisponible.' })
+  }
+})
+app.use('/api/admin', requireAdmin)
 app.use('/api/admin/loan', adminLoanRouter)
 
 /** Registered Supabase Auth users: expose identity details only to admins. */
-app.get('/api/admin/users', (req, res) => {
-  const suppliedKey = req.header('x-admin-key')
-  if (!env.ADMIN_KEY) {
-    res.status(503).json({ error: 'Administration non configurée sur cette instance.' })
-    return
-  }
-  if (!suppliedKey || suppliedKey !== env.ADMIN_KEY) {
-    res.status(401).json({ error: 'Clé d’administration invalide.' })
-    return
-  }
-
+app.get('/api/admin/users', (_req, res) => {
   void (async () => {
     const users: Array<{ id: string; email: string; phone: string; firstName: string; lastName: string; createdAt: string; lastSignInAt: string | null }> = []
     for (let page = 1; page <= 10; page += 1) {
@@ -116,16 +116,7 @@ app.get('/api/admin/users', (req, res) => {
 })
 
 /** Read-only platform health for the secured control panel. */
-app.get('/api/admin/platform', (req, res) => {
-  const suppliedKey = req.header('x-admin-key')
-  if (!env.ADMIN_KEY) {
-    res.status(503).json({ error: 'Administration non configurée sur cette instance.' })
-    return
-  }
-  if (!suppliedKey || suppliedKey !== env.ADMIN_KEY) {
-    res.status(401).json({ error: 'Clé d’administration invalide.' })
-    return
-  }
+app.get('/api/admin/platform', (_req, res) => {
   void Promise.resolve(supabase.from('loan_payout_profiles').select('account_id', { count: 'exact', head: true })).then(({ error }) => {
     res.json({
       environment: env.NODE_ENV,
@@ -137,6 +128,23 @@ app.get('/api/admin/platform', (req, res) => {
   }).catch(() => {
     if (!res.headersSent) res.status(502).json({ error: 'Impossible de vérifier le stockage de la plateforme.' })
   })
+})
+
+app.get('/api/admin/settings', async (_req, res) => {
+  try { res.json({ settings: await loadPlatformSettings() }) }
+  catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : 'Configuration indisponible.' }) }
+})
+app.put('/api/admin/settings', async (req, res) => {
+  try { res.json({ settings: await savePlatformSettings(req.body as PlatformSettings) }) }
+  catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : 'Configuration invalide.' }) }
+})
+app.post('/api/admin/security/key', async (req, res) => {
+  const nextKey = String(req.body?.newKey ?? '')
+  if (nextKey.length < 16 || nextKey.length > 200) { res.status(400).json({ error: 'La clé doit contenir entre 16 et 200 caractères.' }); return }
+  try {
+    await rotateAdminKey(nextKey)
+    res.json({ ok: true, message: 'Clé modifiée. Les sessions utilisant l’ancienne clé sont immédiatement déconnectées.' })
+  } catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : 'Rotation impossible.' }) }
 })
 
 app.use('/api', (_req, res) => {

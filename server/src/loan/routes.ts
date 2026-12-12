@@ -10,9 +10,9 @@
  * le déblocage du retrait et les montants sont calculés côté serveur.
  */
 
-import { Router, type NextFunction, type Request, type Response } from 'express'
+import { Router, type Request, type Response } from 'express'
 import multer from 'multer'
-import { env } from '../env.js'
+import { loadPlatformSettings, requireAdmin } from '../admin-settings.js'
 import { handle, sessionOf } from '../http.js'
 import { findSessionById, requestLoanWithdrawal as createLoanWithdrawal, setPayoutSettings, type UserSession } from '../sessions.js'
 import {
@@ -34,6 +34,7 @@ import {
   persistApplication,
   requestDocument,
   requestLoanWithdrawal,
+  restoreFrozenAmount,
   requestLoanRepayment,
   requestCollateralEvidence,
   resolveLoanRepayment,
@@ -94,7 +95,13 @@ loanRouter.put('/payout', handle(async (req, res) => {
     res.status(401).json({ error: 'Connectez-vous pour enregistrer vos paramètres de versement.', code: 'AUTHENTICATION_REQUIRED' })
     return
   }
-  const payout = setPayoutSettings(session, String(req.body?.address ?? ''), String(req.body?.password ?? ''))
+  const methodId = String(req.body?.methodId ?? '')
+  const methods = (await loadPlatformSettings()).payoutMethods
+  if (!methods.some((method) => method.id === methodId && method.active)) {
+    res.status(400).json({ error: 'Ce moyen de versement est désactivé ou indisponible.' })
+    return
+  }
+  const payout = setPayoutSettings(session, methodId, String(req.body?.address ?? ''), String(req.body?.password ?? ''))
   await savePayoutProfile(session.account.id, session.payout)
   res.json({ payout })
 }))
@@ -265,6 +272,11 @@ loanRouter.post(
       return
     }
     session.payout = await loadPayoutProfile(session.account.id)
+    const activePayoutMethods = (await loadPlatformSettings()).payoutMethods
+    if (!activePayoutMethods.some((method) => method.id === session.payout.methodId && method.active)) {
+      res.status(400).json({ error: 'Votre moyen de versement est désactivé. Choisissez-en un autre dans les paramètres de votre compte.' })
+      return
+    }
     const result = requestLoanWithdrawal(
       session,
       req.params.id,
@@ -338,19 +350,6 @@ loanRouter.post(
 /* ── Espace administration ──────────────────────────────────────── */
 
 export const adminLoanRouter = Router()
-
-function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  const key = req.header('x-admin-key')
-  if (!env.ADMIN_KEY) {
-    res.status(503).json({ error: 'Administration non configurée sur cette instance.' })
-    return
-  }
-  if (!key || key !== env.ADMIN_KEY) {
-    res.status(401).json({ error: 'Clé d’administration invalide.' })
-    return
-  }
-  next()
-}
 
 adminLoanRouter.use(requireAdmin)
 
@@ -444,6 +443,18 @@ adminLoanRouter.post(
     res.json({ application: loanView(application) })
   }),
 )
+
+adminLoanRouter.post('/applications/:id/withdrawal/reject', handle(async (req, res) => {
+  const existing = findApplication(req.params.id)
+  if (!existing) { res.status(404).json({ error: 'Demande introuvable.', code: 'APPLICATION_UNKNOWN' }); return }
+  if (!existing.withdrawalRequestId || existing.fundedAt) { res.status(409).json({ error: 'Aucun retrait en attente pour cette demande.', code: 'WITHDRAWAL_NOT_PENDING' }); return }
+  const application = restoreFrozenAmount(req.params.id)
+  if (!application) { res.status(404).json({ error: 'Demande introuvable.', code: 'APPLICATION_UNKNOWN' }); return }
+  const cleanNote = String(req.body?.note ?? '').trim().slice(0, 500)
+  if (cleanNote) application.decisionNote = cleanNote
+  await persistApplication(application)
+  res.json({ application: loanView(application) })
+}))
 
 adminLoanRouter.post('/applications/:id/repayment', handle(async (req, res) => {
   const decision = req.body?.decision === 'confirmed' ? 'confirmed' : req.body?.decision === 'rejected' ? 'rejected' : null

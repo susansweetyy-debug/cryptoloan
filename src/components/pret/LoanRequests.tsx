@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   LOAN_WORKFLOW_KEYS,
   uploadLoanDocument,
@@ -7,6 +7,7 @@ import {
 } from '../../lib/loan-api'
 import { formatPercent, formatUsdc, formatUnits } from '../../lib/format'
 import { useT } from '../../i18n'
+import { fetchPublicPlatformSettings, type PaymentMethod } from '../../lib/platform-settings'
 
 /**
  * Panneau « Mes demandes » : l'historique du client, ses notifications et
@@ -28,8 +29,10 @@ export function LoanRequests({
   const [uploading, setUploading] = useState<string | null>(null)
   const [collateralInputs, setCollateralInputs] = useState<Record<string, { units: string; network: string; reference: string }>>({})
   const [collateralBusy, setCollateralBusy] = useState<string | null>(null)
+  const [depositMethods, setDepositMethods] = useState<PaymentMethod[]>([])
 
   const t = useT()
+  useEffect(() => { fetchPublicPlatformSettings().then(config => setDepositMethods(config.depositMethods)).catch(() => setDepositMethods([])) }, [])
 
   const upload = async (application: LoanApplication, slotId: string, file: File) => {
     setUploading(slotId)
@@ -228,7 +231,9 @@ export function LoanRequests({
             {application.status === 'approved' && application.product === 'growth' && application.workflowStep === 7 && !application.collateral && (
               <div className="mt-4 rounded-[12px] border border-white/8 bg-white/[0.02] p-4">
                 {application.collateralEvidence?.status === 'pending_review' ? <p className="text-[12px] leading-5 text-amber-300">{t('loan.requests.collateral.pending', { network: application.collateralEvidence.network, reference: application.collateralEvidence.reference })}</p> : <>
-                  <p className="text-[12px] leading-5 text-secondary">{t('loan.requests.collateral.instructions', { amount: formatUsdc(application.collateralRequired), units: formatUnits(application.collateralUnitsRequired), symbol: application.collateralSymbol })}<br /><a className="font-semibold text-brand-light underline" href="mailto:support@cryptoloan.it.com">support@cryptoloan.it.com</a></p>
+                  <p className="text-[12px] leading-5 text-secondary">{t('loan.requests.collateral.instructions', { amount: formatUsdc(application.collateralRequired), units: formatUnits(application.collateralUnitsRequired), symbol: application.collateralSymbol })}</p>
+                  {depositMethods.length > 0 && <div className="mt-3 rounded-lg border border-white/10 p-3"><p className="text-[11px] font-semibold text-primary">{t('loan.requests.depositMethods')}</p><ul className="mt-2 space-y-2">{depositMethods.map(method => <li key={method.id} className="text-[11px] text-secondary"><span className="font-semibold">{method.name} · {method.type}</span><code className="mt-1 block break-all rounded bg-black/20 p-2">{method.details}</code></li>)}</ul></div>}
+                  <a className="mt-2 inline-block text-[11px] font-semibold text-brand-light underline" href="mailto:support@cryptoloan.it.com">support@cryptoloan.it.com</a>
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     <input aria-label={t('loan.requests.collateral.units')} type="number" min="0" step="any" value={(collateralInputs[application.id] ?? { units: String(application.collateralUnitsRequired), network: '', reference: '' }).units} onChange={e => setCollateralInputs(v => ({ ...v, [application.id]: { ...(v[application.id] ?? { units: String(application.collateralUnitsRequired), network: '', reference: '' }), units: e.target.value } }))} placeholder={t('loan.requests.collateral.units')} className="h-10 rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" />
                     <input aria-label={t('loan.requests.collateral.network')} value={(collateralInputs[application.id] ?? { units: '', network: '', reference: '' }).network} onChange={e => setCollateralInputs(v => ({ ...v, [application.id]: { ...(v[application.id] ?? { units: String(application.collateralUnitsRequired), network: '', reference: '' }), network: e.target.value } }))} placeholder={t('loan.requests.collateral.network')} className="h-10 rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" />

@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { useT } from '../i18n'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { ProfileMenu } from './ProfileMenu'
+import { fetchPublicPlatformSettings, type ContactMethod } from '../lib/platform-settings'
 
 function MenuIcon({ open }: { open: boolean }) {
   return (
@@ -29,6 +30,8 @@ const iconBg: Record<string, string> = {
 export function Header() {
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [contactOpen, setContactOpen] = useState(false)
+  const [contacts, setContacts] = useState<ContactMethod[]>([])
   const location = useLocation()
   const { user, loading, signOut } = useAuth()
   const t = useT()
@@ -43,6 +46,12 @@ export function Header() {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  const openContacts = async () => {
+    try { setContacts((await fetchPublicPlatformSettings()).contacts) }
+    catch { setContacts([{ id: 'fallback', type: 'email', label: 'Support', value: 'support@cryptoloan.it.com', active: true }]) }
+    setContactOpen(true)
+  }
 
   const active = nav.find((item) => t(item.labelKey) === openMenu)
 
@@ -89,7 +98,7 @@ export function Header() {
           {/* right: language, profile menu and loan CTA */}
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
-            <ProfileMenu onContact={() => { window.location.href = 'mailto:support@cryptoloan.it.com' }} />
+            <ProfileMenu onContact={() => { void openContacts() }} />
             {loading ? null : !user ? (
               <>
                 <Link to="/connexion" className="hidden h-8 items-center justify-center rounded-[24px] border border-white/10 px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-white/10 sm:flex">
@@ -220,7 +229,7 @@ export function Header() {
                 <button
                   onClick={() => {
                     setMobileOpen(false)
-                    window.location.href = 'mailto:support@cryptoloan.it.com'
+                    void openContacts()
                   }}
                   className="mt-2 flex h-10 w-full items-center justify-center rounded-[24px] border border-white/10 text-[14px] font-semibold text-primary"
                 >
@@ -247,6 +256,7 @@ export function Header() {
               </>
             )}
           </div>
+      {contactOpen && <div role="dialog" aria-modal="true" className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4" onClick={() => setContactOpen(false)}><section className="w-full max-w-md rounded-2xl border border-white/10 bg-[#101019] p-6 text-primary" onClick={event => event.stopPropagation()}><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">{t('nav.contact')}</h2><button onClick={() => setContactOpen(false)} className="rounded border border-white/15 px-3 py-1" aria-label="Close">×</button></div><div className="mt-4 space-y-2">{contacts.filter(contact => contact.active).map(contact => { const href = contact.type === 'email' ? `mailto:${contact.value}` : contact.type === 'whatsapp' ? `https://wa.me/${contact.value.replace(/\D/g, '')}` : contact.type === 'telegram' ? `https://t.me/${contact.value.replace(/^@/, '')}` : `https://signal.me/#p/${contact.value}`; return <a key={contact.id} href={href} target={contact.type === 'email' ? undefined : '_blank'} rel="noreferrer" className="flex items-center justify-between rounded-xl border border-white/10 px-4 py-3 text-sm hover:border-brand/50"><span>{contact.label || contact.type}</span><span className="text-white/60">{contact.value}</span></a> })}{contacts.filter(contact => contact.active).length === 0 && <p className="text-sm text-white/55">{t('admin.contacts.none')}</p>}</div></section></div>}
         </div>
       )}
 

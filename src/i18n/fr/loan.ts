@@ -294,8 +294,11 @@ export const loan: Record<string, string> = {
   'loan.requests.collateralReady':
     'Garantie déposée : {amount} ({units} {symbol}). Le retrait du montant du prêt est désormais possible.',
   'loan.payout.title': 'Paramètres de versement du prêt',
+  'loan.payout.method': 'Moyen de versement',
+  'loan.payout.noMethods': 'Aucun moyen de versement n’est disponible actuellement',
+  'loan.requests.depositMethods': 'Moyens disponibles pour transférer la garantie',
   'loan.payout.intro': 'Indiquez le portefeuille destiné au versement du prêt approuvé et un mot de passe pour autoriser chaque demande.',
-  'loan.payout.address': 'Adresse du portefeuille',
+  'loan.payout.address': 'Coordonnée de versement ou adresse du portefeuille',
   'loan.payout.addressPlaceholder': 'Adresse de destination',
   'loan.payout.password': 'Mot de passe de retrait',
   'loan.payout.passwordPlaceholder': 'Au moins 8 caractères',

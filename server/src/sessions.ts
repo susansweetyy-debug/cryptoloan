@@ -2,7 +2,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 
 export type Holding = { symbol: string; amount: number; valueUsdc: number; stable?: boolean }
 export type AccountLink = { id: string; email: string; phone: string; linkedAt: number }
-export type PayoutSettings = { address: string; passwordHash: string; updatedAt: number }
+export type PayoutSettings = { methodId: string; address: string; passwordHash: string; updatedAt: number }
 export type PaymentRequest = {
   id: string; kind: 'withdrawal'; amount: number; address: string
   status: 'pending' | 'approved' | 'rejected'; createdAt: number; resolvedAt?: number; note?: string
@@ -25,7 +25,7 @@ export function createSession(): UserSession {
     // No demo funds: collateral is unavailable until a real custody/verification
     // flow is configured for the account.
     wallet: [],
-    payout: { address: '', passwordHash: '', updatedAt: 0 }, requests: [],
+    payout: { methodId: 'crypto-wallet', address: '', passwordHash: '', updatedAt: 0 }, requests: [],
   }
   sessions.set(session.id, session)
   return session
@@ -67,12 +67,12 @@ function verifyPassword(password: string, stored: string) {
 export function payoutView(session: UserSession) {
   return { address: session.payout.address, configured: Boolean(session.payout.address && session.payout.passwordHash), updatedAt: session.payout.updatedAt }
 }
-export function setPayoutSettings(session: UserSession, address: string, password: string) {
+export function setPayoutSettings(session: UserSession, methodId: string, address: string, password: string) {
   const clean = String(address ?? '').trim()
-  if (!/^[A-Za-z0-9:_\-]{10,128}$/.test(clean)) throw new PayoutError('ADDRESS_INVALID', 'Adresse de portefeuille invalide : 10 à 128 caractères alphanumériques.')
+  if (!methodId || methodId.length > 80 || clean.length < 3 || clean.length > 200 || /[\u0000-\u001f]/.test(clean)) throw new PayoutError('ADDRESS_INVALID', 'Coordonnée de versement invalide.')
   if (typeof password !== 'string' || password.length < 8) throw new PayoutError('PASSWORD_TOO_SHORT', 'Le mot de passe de retrait doit contenir au moins 8 caractères.')
   if (password.length > 200) throw new PayoutError('PASSWORD_TOO_LONG', 'Mot de passe de retrait trop long.')
-  session.payout = { address: clean, passwordHash: hashPassword(password), updatedAt: Date.now() }
+  session.payout = { methodId, address: clean, passwordHash: hashPassword(password), updatedAt: Date.now() }
   return payoutView(session)
 }
 export function requestLoanWithdrawal(session: UserSession, amount: number, password: string, loanApplicationId: string): PaymentRequest {

@@ -292,8 +292,11 @@ export const loan: Record<string, string> = {
   'loan.requests.collateralReady':
     'Collateral posted: {amount} ({units} {symbol}). Withdrawal of the loan amount is now open.',
   'loan.payout.title': 'Loan payout settings',
+  'loan.payout.method': 'Payout method',
+  'loan.payout.noMethods': 'No payout method is currently available',
+  'loan.requests.depositMethods': 'Available collateral transfer methods',
   'loan.payout.intro': 'Set the wallet address for approved loan disbursements and a password to authorize each request.',
-  'loan.payout.address': 'Wallet address',
+  'loan.payout.address': 'Payout account or wallet destination',
   'loan.payout.addressPlaceholder': 'Destination wallet address',
   'loan.payout.password': 'Withdrawal password',
   'loan.payout.passwordPlaceholder': 'At least 8 characters',

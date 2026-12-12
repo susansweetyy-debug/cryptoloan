@@ -8,10 +8,12 @@ import {
   requestAdminLoanDocument,
   resolveAdminLoanRepayment,
   resolveAdminLoanCollateral,
+  rejectAdminLoanWithdrawal,
   LOAN_WORKFLOW_KEYS,
   type AdminLoanApplication,
 } from '../lib/loan-api'
-import { fetchAdminPlatformStatus, fetchAdminUsers, type AdminPlatformStatus, type AdminUser } from '../lib/admin-users-api'
+import { fetchAdminPlatformStatus, fetchAdminUsers, fetchAdminSettings, saveAdminSettings, rotateAdminAccessKey, type AdminPlatformStatus, type AdminUser } from '../lib/admin-users-api'
+import { emptyPlatformSettings, type PlatformSettings, type ContactMethod, type PaymentMethod } from '../lib/platform-settings'
 import { formatPercent, formatUsdc, formatUnits } from '../lib/format'
 import { useT } from '../i18n'
 import { getLocaleTag } from '../i18n/current'
@@ -34,10 +36,11 @@ const STATUS_LABEL: Record<string, string> = {
   rejected: 'account.admin.status.rejected',
 }
 
-type AdminSection = 'dashboard' | 'users' | 'kyc' | 'payments' | 'transactions' | 'deposits' | 'withdrawals' | 'platform' | 'security' | 'contacts'
+type AdminSection = 'dashboard' | 'users' | 'applications' | 'kyc' | 'payments' | 'transactions' | 'deposits' | 'withdrawals' | 'platform' | 'security' | 'contacts'
 const NAV_ITEMS: Array<{ id: AdminSection; label: string; icon: string }> = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
   { id: 'users', label: 'Users', icon: 'users' },
+  { id: 'applications', label: 'Applications', icon: 'dashboard' },
   { id: 'kyc', label: 'KYC Verification', icon: 'shield' },
   { id: 'payments', label: 'Payments', icon: 'payments' },
   { id: 'transactions', label: 'Transactions', icon: 'transactions' },
@@ -73,6 +76,9 @@ export function AdminPage() {
   const [applications, setApplications] = useState<AdminLoanApplication[]>([])
   const [users, setUsers] = useState<AdminUser[]>([])
   const [platform, setPlatform] = useState<AdminPlatformStatus | null>(null)
+  const [settings, setSettings] = useState<PlatformSettings>(emptyPlatformSettings)
+  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null)
+  const [newAdminKey, setNewAdminKey] = useState('')
   const [note, setNote] = useState('')
   const [verifiedCollateralValues, setVerifiedCollateralValues] = useState<Record<string, string>>({})
   const [disbursementReferences, setDisbursementReferences] = useState<Record<string, string>>({})
@@ -84,10 +90,11 @@ export function AdminPage() {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async (key = adminKey) => {
-    const [loans, registeredUsers, platformStatus] = await Promise.all([fetchAdminLoans(key), fetchAdminUsers(key), fetchAdminPlatformStatus(key)])
+    const [loans, registeredUsers, platformStatus, adminSettings] = await Promise.all([fetchAdminLoans(key), fetchAdminUsers(key), fetchAdminPlatformStatus(key), fetchAdminSettings(key).catch(() => null)])
     setApplications(loans.applications)
     setUsers(registeredUsers.users)
     setPlatform(platformStatus)
+    if (adminSettings) setSettings(adminSettings)
   }, [adminKey])
 
   useEffect(() => {
@@ -114,7 +121,7 @@ export function AdminPage() {
   }
 
   const signOut = () => {
-    setAuthenticated(false); setAdminKey(''); setAdminInput(''); setApplications([]); setUsers([]); setPlatform(null); setError(null); setNotice(null); setSection('dashboard')
+    setAuthenticated(false); setAdminKey(''); setAdminInput(''); setApplications([]); setUsers([]); setPlatform(null); setSettings(emptyPlatformSettings); setError(null); setNotice(null); setSection('dashboard')
   }
 
   const run = async (fn: () => Promise<void>) => {
@@ -181,6 +188,13 @@ export function AdminPage() {
       setNotice('account.admin.notice.disbursementCompleted')
     })
 
+  const rejectWithdrawal = (application: AdminLoanApplication) => run(async () => {
+    await rejectAdminLoanWithdrawal(adminKey, application.id, note)
+    setNote('')
+    await load()
+    setNotice('admin.withdrawal.rejected')
+  })
+
   const resolveRepayment = (application: AdminLoanApplication, decision: 'confirmed' | 'rejected') =>
     run(async () => {
       await resolveAdminLoanRepayment(adminKey, application.id, decision, note)
@@ -210,14 +224,22 @@ export function AdminPage() {
 
   const pendingKyc = applications.filter((app) => app.status === 'submitted' || app.status === 'needs_documents')
   const pendingWithdrawals = applications.filter((app) => app.withdrawalRequestId && !app.fundedAt)
+  const pendingDeposits = applications.filter((app) => app.collateralEvidence?.status === 'pending_review')
   const pendingPayments = applications.filter((app) => app.repaymentStatus === 'pending_review' || app.collateralEvidence?.status === 'pending_review' || (app.withdrawalRequestId && !app.fundedAt))
   const sectionApplications = applications.filter((app) => {
+    if (section === 'applications') return true
     if (section === 'kyc') return app.status === 'submitted' || app.status === 'needs_documents'
-    if (section === 'payments') return pendingPayments.includes(app)
+    if (section === 'payments') return false
     if (section === 'deposits') return Boolean(app.collateralEvidence)
     if (section === 'withdrawals') return Boolean(app.withdrawalRequestId)
     return false
   })
+  const updateContact = (id: string, patch: Partial<ContactMethod>) => setSettings(current => ({ ...current, contacts: current.contacts.map(item => item.id === id ? { ...item, ...patch } : item) }))
+  const updatePayment = (group: 'depositMethods' | 'payoutMethods', id: string, patch: Partial<PaymentMethod>) => setSettings(current => ({ ...current, [group]: current[group].map(item => item.id === id ? { ...item, ...patch } : item) }))
+  const persistSettings = () => run(async () => { setSettings(await saveAdminSettings(adminKey, settings)); setNotice('admin.settings.saved') })
+  const addContact = () => setSettings(current => ({ ...current, contacts: [...current.contacts, { id: crypto.randomUUID(), type: 'email', label: '', value: '', active: false }] }))
+  const addPayment = (group: 'depositMethods' | 'payoutMethods') => setSettings(current => ({ ...current, [group]: [...current[group], { id: crypto.randomUUID(), type: 'crypto', name: '', details: '', active: false }] }))
+  const rotateKey = () => run(async () => { if (newAdminKey.length < 16) throw new Error('admin.security.keyTooShort'); await rotateAdminAccessKey(adminKey, newAdminKey); setNewAdminKey(''); signOut() })
   const sectionTitle = t(`admin.nav.${section}`)
 
   if (!authenticated) return (
@@ -243,9 +265,11 @@ export function AdminPage() {
         <nav aria-label={t('admin.nav.label')} className="flex gap-1 overflow-x-auto p-3 md:flex-1 md:flex-col md:overflow-y-auto">
           {NAV_ITEMS.map((item) => <button key={item.id} type="button" onClick={() => setSection(item.id)} className={`flex shrink-0 items-center gap-3 rounded-[9px] px-3 py-2.5 text-left text-[12px] transition md:w-full ${section === item.id ? 'bg-violet-500/15 font-semibold text-violet-300' : 'text-white/60 hover:bg-white/[0.04] hover:text-white'}`}>
             <AdminIcon name={item.icon} /><span className="whitespace-nowrap">{t(`admin.nav.${item.id}`)}</span>
+            {item.id === 'applications' && applications.filter(app => app.status === 'submitted').length > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] text-white">{applications.filter(app => app.status === 'submitted').length}</span>}
             {item.id === 'kyc' && pendingKyc.length > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] text-white">{pendingKyc.length}</span>}
             {item.id === 'payments' && pendingPayments.length > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] text-white">{pendingPayments.length}</span>}
             {item.id === 'withdrawals' && pendingWithdrawals.length > 0 && <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{pendingWithdrawals.length}</span>}
+            {item.id === 'deposits' && pendingDeposits.length > 0 && <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{pendingDeposits.length}</span>}
           </button>)}
         </nav>
         <div className="hidden border-t border-white/8 p-4 text-[10px] text-white/35 md:block">{t('admin.panel.footer')}</div>
@@ -275,34 +299,36 @@ export function AdminPage() {
                 {applications.length === 0 && <p className="mt-4 text-[12px] text-white/40">{t('account.admin.applications.empty')}</p>}
               </section>
               <section className="rounded-[14px] border border-white/8 bg-[#101019] p-5"><h2 className="text-[14px] font-semibold">{t('admin.dashboard.operations')}</h2><div className="mt-3 space-y-2">
+                <QuickAction title={t('admin.nav.applications')} count={applications.filter(app => app.status === 'submitted').length} onClick={() => setSection('applications')} />
                 <QuickAction title={t('admin.nav.kyc')} count={pendingKyc.length} onClick={() => setSection('kyc')} />
                 <QuickAction title={t('admin.nav.payments')} count={pendingPayments.length} onClick={() => setSection('payments')} />
+                <QuickAction title={t('admin.nav.deposits')} count={pendingDeposits.length} onClick={() => setSection('deposits')} />
                 <QuickAction title={t('admin.nav.withdrawals')} count={pendingWithdrawals.length} onClick={() => setSection('withdrawals')} />
               </div></section>
             </div>
           </section>}
 
             {/* Tous les comptes créés dans Supabase Auth. */}
-            <section className={section === 'users' || section === 'contacts' ? 'mt-1' : 'hidden'}>
+            <section className={section === 'users' ? 'mt-1' : 'hidden'}>
               <h2 className="text-[18px] font-semibold text-primary">
-                {section === 'contacts' ? t('admin.contacts.title', { count: users.length }) : t('account.admin.users.title', { count: users.length })}
+                {t('account.admin.users.title', { count: users.length })}
               </h2>
-              <p className="mt-1 text-[12px] text-muted">{section === 'contacts' ? t('admin.contacts.hint') : t('account.admin.users.hint')}</p>
+              <p className="mt-1 text-[12px] text-muted">{t('account.admin.users.hint')}</p>
               <div className="mt-4 space-y-3">
                 {users.length === 0 && (
                   <p className="text-[13px] text-muted">{t('account.admin.users.empty')}</p>
                 )}
                 {users.map((user) => (
-                  <article key={user.id} className="rounded-[12px] border border-white/8 bg-ink-850 p-4">
+                  <button type="button" onClick={() => setSelectedUser(user)} key={user.id} className="block w-full rounded-[12px] border border-white/8 bg-ink-850 p-4 text-left hover:border-violet-400/40">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        {user.email ? <a href={section === 'contacts' ? `mailto:${user.email}` : undefined} className={`text-[14px] font-semibold text-primary ${section === 'contacts' ? 'hover:text-violet-300' : ''}`}>{user.email}</a> : <p className="text-[14px] font-semibold text-primary">{t('account.admin.users.noEmail')}</p>}
+                        {user.email ? <span className="text-[14px] font-semibold text-primary">{user.email}</span> : <span className="text-[14px] font-semibold text-primary">{t('account.admin.users.noEmail')}</span>}
                         <p className="mt-1 text-[12px] text-secondary">
                           {t('account.admin.users.phone', { phone: user.phone || '—' })}
                         </p>
                       </div>
                       <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
-                        {section === 'contacts' ? t('admin.contacts.openEmail') : t('account.admin.users.createdBadge')}
+                        {t('account.admin.users.createdBadge')}
                       </span>
                     </div>
                     <p className="mt-2 text-[11px] text-muted">
@@ -316,13 +342,15 @@ export function AdminPage() {
                           : t('account.admin.users.never'),
                       })}
                     </p>
-                  </article>
+                  </button>
                 ))}
               </div>
             </section>
 
+            {selectedUser && <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setSelectedUser(null)}><section className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#11111b] p-6" onClick={event => event.stopPropagation()}><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">{selectedUser.firstName} {selectedUser.lastName}</h2><button onClick={() => setSelectedUser(null)} aria-label="Close" className="rounded border border-white/15 px-3 py-1">×</button></div><dl className="mt-5 grid gap-3 text-sm"><div><dt className="text-white/45">User ID</dt><dd className="break-all">{selectedUser.id}</dd></div><div><dt className="text-white/45">Email</dt><dd>{selectedUser.email || '—'}</dd></div><div><dt className="text-white/45">Phone</dt><dd>{selectedUser.phone || '—'}</dd></div><div><dt className="text-white/45">Created</dt><dd>{new Date(selectedUser.createdAt).toLocaleString(getLocaleTag())}</dd></div><div><dt className="text-white/45">Last sign in</dt><dd>{selectedUser.lastSignInAt ? new Date(selectedUser.lastSignInAt).toLocaleString(getLocaleTag()) : '—'}</dd></div></dl><h3 className="mt-5 border-t border-white/10 pt-4 text-sm font-semibold">{t('admin.nav.applications')}</h3>{applications.filter(app => app.accountId === selectedUser.id).map(app => <p key={app.id} className="mt-2 flex justify-between gap-3 text-xs"><span>{formatUsdc(app.amount)} · {t(STATUS_LABEL[app.status])}</span><span className="text-white/45">{new Date(app.createdAt).toLocaleDateString(getLocaleTag())}</span></p>)}{!applications.some(app => app.accountId === selectedUser.id) && <p className="mt-2 text-xs text-white/45">{t('account.admin.applications.empty')}</p>}</section></div>}
+
             {/* Demandes de prêt */}
-            <section className={['kyc', 'payments', 'deposits', 'withdrawals'].includes(section) ? 'mt-1' : 'hidden'}>
+            <section className={['applications', 'kyc', 'deposits', 'withdrawals'].includes(section) ? 'mt-1' : 'hidden'}>
               <h2 className="text-[18px] font-semibold text-primary">
                 {t('admin.section.records', { section: sectionTitle, count: sectionApplications.length })}
               </h2>
@@ -435,6 +463,8 @@ export function AdminPage() {
                           {application.withdrawalAddress && <p className="text-[11px] text-secondary">{t('account.admin.workflow.disbursementAddress')} · {formatUsdc(application.amount)}<code className="mt-1 block break-all rounded bg-white/[0.04] p-2 text-[10px] text-primary">{application.withdrawalAddress}</code></p>}
                           <input value={disbursementReferences[application.id] ?? ''} onChange={e => setDisbursementReferences(refs => ({ ...refs, [application.id]: e.target.value }))} className="mt-3 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" placeholder={t('account.admin.disbursement.referencePlaceholder')} />
                           <button type="button" onClick={() => completeDisbursement(application)} disabled={busy || (disbursementReferences[application.id]?.trim().length ?? 0) < 8} className="mt-3 h-9 rounded-[9px] bg-positive px-4 text-[12px] font-semibold text-ink-950 disabled:opacity-50">{t('account.admin.workflow.confirmDisbursement')}</button>
+                          <input value={note} onChange={e => setNote(e.target.value)} className="mt-3 h-9 w-full rounded-[9px] border border-white/10 bg-white/[0.03] px-3 text-[12px] text-primary" placeholder={t('account.admin.note.label')} />
+                          <button type="button" onClick={() => rejectWithdrawal(application)} disabled={busy} className="mt-2 h-9 rounded-[9px] border border-negative/30 px-4 text-[12px] font-semibold text-negative disabled:opacity-50">{t('admin.withdrawal.reject')}</button>
                         </div>
                       )}
                     </section>
@@ -554,10 +584,22 @@ export function AdminPage() {
               {applications.length === 0 && <p className="mt-4 text-[12px] text-white/40">{t('admin.transactions.empty')}</p>}
             </section>
 
-            <section className={section === 'platform' ? 'mt-1' : 'hidden'}>
-              <h2 className="text-[15px] font-semibold">{t('admin.platform.title')}</h2>
-              <p className="mt-1 text-[12px] text-white/45">{t('admin.platform.hint')}</p>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <section className={section === 'payments' ? 'mt-1 max-w-[1050px]' : 'hidden'}>
+              <h2 className="text-[15px] font-semibold">{t('admin.payments.title')}</h2><p className="mt-1 text-[12px] text-white/45">{t('admin.payments.hint')}</p>
+              {(['depositMethods', 'payoutMethods'] as const).map(group => <div key={group} className="mt-5 rounded-[14px] border border-white/8 bg-[#101019] p-5"><div className="flex items-center justify-between gap-3"><h3 className="font-semibold">{t(group === 'depositMethods' ? 'admin.payments.deposit' : 'admin.payments.payout')}</h3><button onClick={() => addPayment(group)} className="rounded-lg border border-white/10 px-3 py-2 text-xs">{t('admin.settings.add')}</button></div><div className="mt-4 space-y-3">{settings[group].map(method => <div key={method.id} className="grid gap-2 rounded-xl border border-white/8 p-3 md:grid-cols-[140px_1fr_2fr_auto_auto]"><select value={method.type} onChange={e => updatePayment(group, method.id, { type: e.target.value as PaymentMethod['type'] })} className="rounded bg-white/5 px-2 py-2 text-sm"><option value="crypto">Crypto</option><option value="mobile">Mobile money</option><option value="bank">Bank</option></select><input value={method.name} onChange={e => updatePayment(group, method.id, { name: e.target.value })} placeholder={t('admin.settings.methodName')} className="rounded bg-white/5 px-3 py-2 text-sm"/><input value={method.details} onChange={e => updatePayment(group, method.id, { details: e.target.value })} placeholder={t('admin.settings.methodDetails')} className="rounded bg-white/5 px-3 py-2 text-sm"/><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={method.active} onChange={e => updatePayment(group, method.id, { active: e.target.checked })}/>{t('admin.settings.active')}</label><button onClick={() => setSettings(current => ({ ...current, [group]: current[group].filter(item => item.id !== method.id) }))} className="text-rose-300">{t('admin.settings.remove')}</button></div>)}</div></div>)}
+              <button disabled={busy} onClick={persistSettings} className="mt-4 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{t('admin.settings.save')}</button>
+            </section>
+
+            <section className={section === 'contacts' ? 'mt-1 max-w-[900px]' : 'hidden'}>
+              <h2 className="text-[15px] font-semibold">{t('admin.contacts.title', { count: settings.contacts.length })}</h2><p className="mt-1 text-[12px] text-white/45">{t('admin.contacts.hint')}</p>
+              <div className="mt-5 space-y-3">{settings.contacts.map(contact => <div key={contact.id} className="grid gap-2 rounded-xl border border-white/8 bg-[#101019] p-4 sm:grid-cols-[130px_1fr_2fr_auto_auto]"><select value={contact.type} onChange={e => updateContact(contact.id, { type: e.target.value as ContactMethod['type'] })} className="rounded bg-white/5 px-2 py-2 text-sm"><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="signal">Signal</option></select><input value={contact.label} onChange={e => updateContact(contact.id, { label: e.target.value })} placeholder={t('admin.settings.contactLabel')} className="rounded bg-white/5 px-3 py-2 text-sm"/><input value={contact.value} onChange={e => updateContact(contact.id, { value: e.target.value })} placeholder={t('admin.settings.contactValue')} className="rounded bg-white/5 px-3 py-2 text-sm"/><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={contact.active} onChange={e => updateContact(contact.id, { active: e.target.checked })}/>{t('admin.settings.visible')}</label><button onClick={() => setSettings(current => ({ ...current, contacts: current.contacts.filter(item => item.id !== contact.id) }))} className="text-rose-300">{t('admin.settings.remove')}</button></div>)}</div>
+              <div className="mt-4 flex gap-2"><button onClick={addContact} className="rounded-lg border border-white/10 px-4 py-2 text-sm">{t('admin.settings.add')}</button><button disabled={busy} onClick={persistSettings} className="rounded-lg bg-violet-600 px-5 py-2 text-sm font-semibold disabled:opacity-50">{t('admin.settings.save')}</button></div>
+            </section>
+
+            <section className={section === 'platform' ? 'mt-1 max-w-[900px]' : 'hidden'}>
+              <h2 className="text-[15px] font-semibold">{t('admin.platform.title')}</h2><p className="mt-1 text-[12px] text-white/45">{t('admin.platform.hint')}</p>
+              <div className="mt-5 grid gap-3 rounded-[14px] border border-white/8 bg-[#101019] p-5 sm:grid-cols-2">{(['name', 'tagline', 'heroTitle', 'heroDescription'] as const).map(field => <label key={field} className="text-xs text-white/60">{t(`admin.platform.field.${field}`)}<input value={settings.details[field]} onChange={e => setSettings(current => ({ ...current, details: { ...current.details, [field]: e.target.value } }))} className="mt-1 block w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-white"/></label>)}<button disabled={busy} onClick={persistSettings} className="rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{t('admin.settings.save')}</button></div>
+              <h3 className="mt-6 font-semibold">{t('admin.platform.statusTitle')}</h3><div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <StatusCard label={t('admin.platform.api')} value={platform?.api === 'ok' ? t('admin.platform.operational') : t('admin.platform.unknown')} good={platform?.api === 'ok'} />
                 <StatusCard label={t('admin.platform.database')} value={platform?.payoutStorage === 'ok' ? t('admin.platform.operational') : t('admin.platform.unavailable')} good={platform?.payoutStorage === 'ok'} />
                 <StatusCard label={t('admin.platform.environment')} value={platform?.environment ?? '—'} good={platform?.environment === 'production'} />
@@ -570,7 +612,7 @@ export function AdminPage() {
               <h2 className="text-[15px] font-semibold">{t('admin.security.title')}</h2>
               <p className="mt-1 text-[12px] text-white/45">{t('admin.security.hint')}</p>
               <div className="mt-5 space-y-3">
-                <article className="rounded-[12px] border border-white/8 bg-[#101019] p-4"><p className="text-[12px] font-semibold text-white/85">{t('admin.security.accessTitle')}</p><p className="mt-2 text-[12px] leading-5 text-white/50">{t('admin.security.accessBody')}</p></article>
+                <article className="rounded-[12px] border border-white/8 bg-[#101019] p-4"><p className="text-[12px] font-semibold text-white/85">{t('admin.security.accessTitle')}</p><p className="mt-2 text-[12px] leading-5 text-white/50">{t('admin.security.accessBody')}</p><form className="mt-4 flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); void rotateKey() }}><input type="password" minLength={16} autoComplete="new-password" value={newAdminKey} onChange={e => setNewAdminKey(e.target.value)} placeholder={t('admin.security.newKey')} className="min-w-[260px] flex-1 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm"/><button disabled={busy || newAdminKey.length < 16} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold disabled:opacity-50">{t('admin.security.rotate')}</button></form></article>
                 <article className="rounded-[12px] border border-white/8 bg-[#101019] p-4"><p className="text-[12px] font-semibold text-white/85">{t('admin.security.dataTitle')}</p><p className="mt-2 text-[12px] leading-5 text-white/50">{t('admin.security.dataBody')}</p></article>
               </div>
             </section>

@@ -1,30 +1,40 @@
 import { supabase } from '../supabase.js'
 import type { PayoutSettings } from '../sessions.js'
 
-type Row = { payout_address: string; password_hash: string; updated_at: string }
+type Row = { method_id?: string; payout_address: string; password_hash: string; updated_at: string }
 
 export async function loadPayoutProfile(accountId: string): Promise<PayoutSettings> {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('loan_payout_profiles')
-    .select('payout_address,password_hash,updated_at')
+    .select('method_id,payout_address,password_hash,updated_at')
     .eq('account_id', accountId)
     .maybeSingle<Row>()
+  if (error?.code === '42703') {
+    const legacy = await supabase.from('loan_payout_profiles').select('payout_address,password_hash,updated_at').eq('account_id', accountId).maybeSingle<Row>()
+    data = legacy.data
+    error = legacy.error
+  }
   if (error) throw new Error('Impossible de charger les paramètres de versement.')
   return data
-    ? { address: data.payout_address, passwordHash: data.password_hash, updatedAt: new Date(data.updated_at).getTime() }
-    : { address: '', passwordHash: '', updatedAt: 0 }
+    ? { methodId: data.method_id ?? 'crypto-wallet', address: data.payout_address, passwordHash: data.password_hash, updatedAt: new Date(data.updated_at).getTime() }
+    : { methodId: 'crypto-wallet', address: '', passwordHash: '', updatedAt: 0 }
 }
 
 export async function savePayoutProfile(accountId: string, payout: PayoutSettings): Promise<void> {
-  const { error } = await supabase.from('loan_payout_profiles').upsert({
+  let { error } = await supabase.from('loan_payout_profiles').upsert({
     account_id: accountId,
+    method_id: payout.methodId,
     payout_address: payout.address,
     password_hash: payout.passwordHash,
     updated_at: new Date(payout.updatedAt).toISOString(),
   }, { onConflict: 'account_id' })
+  if (error?.code === '42703' && payout.methodId === 'crypto-wallet') {
+    const legacy = await supabase.from('loan_payout_profiles').upsert({ account_id: accountId, payout_address: payout.address, password_hash: payout.passwordHash, updated_at: new Date(payout.updatedAt).toISOString() }, { onConflict: 'account_id' })
+    error = legacy.error
+  }
   if (error) throw new Error('Impossible d’enregistrer durablement les paramètres de versement.')
 }
 
 export function clientPayoutView(payout: PayoutSettings) {
-  return { address: payout.address, configured: Boolean(payout.address && payout.passwordHash), updatedAt: payout.updatedAt }
+  return { methodId: payout.methodId, address: payout.address, configured: Boolean(payout.address && payout.passwordHash), updatedAt: payout.updatedAt }
 }

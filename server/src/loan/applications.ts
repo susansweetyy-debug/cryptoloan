@@ -988,8 +988,8 @@ export function restoreFrozenAmount(applicationId: string): LoanApplication | un
   if (!app) return undefined
   app.withdrawalRequestId = null
   app.withdrawalAddress = null
-  app.frozenAmount = app.amount
-  app.withdrawalEnabled = Boolean(app.collateral)
+  app.frozenAmount = app.product === 'starter' ? 0 : app.amount
+  app.withdrawalEnabled = app.product === 'starter' || Boolean(app.collateral)
   track(app, 'Demande de retrait refusée — montant restitué')
   notify(
     app,

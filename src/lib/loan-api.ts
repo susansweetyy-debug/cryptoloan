@@ -8,15 +8,15 @@
  */
 import { apiFetch } from './api'
 
-export type LoanPayout = { address: string; configured: boolean; updatedAt: number }
+export type LoanPayout = { methodId: string; address: string; configured: boolean; updatedAt: number }
 export type LoanSessionState = { payout: LoanPayout }
 export async function fetchLoanSession(): Promise<LoanSessionState> {
   const { session } = await apiFetch<{ session: LoanSessionState }>('/api/loan/session', { credentials: 'include' })
   return session
 }
-export async function saveLoanPayout(address: string, password: string): Promise<LoanPayout> {
+export async function saveLoanPayout(methodId: string, address: string, password: string): Promise<LoanPayout> {
   const { payout } = await apiFetch<{ payout: LoanPayout }>('/api/loan/payout', {
-    credentials: 'include', method: 'PUT', body: { address, password },
+    credentials: 'include', method: 'PUT', body: { methodId, address, password },
   })
   return payout
 }
@@ -262,6 +262,7 @@ export async function requestLoanWithdrawal(
 
 export type AdminLoanApplication = LoanApplication & {
   sessionId: string
+  accountId: string | null
   client: { wallet: { symbol: string; valueUsdc: number }[] } | null
 }
 
@@ -328,6 +329,12 @@ export async function completeAdminLoanDisbursement(
     method: 'POST',
     headers: { 'x-admin-key': adminKey },
     body: { sessionId, requestId, transactionReference },
+  })
+}
+
+export async function rejectAdminLoanWithdrawal(adminKey: string, applicationId: string, note = ''): Promise<{ application: LoanApplication }> {
+  return apiFetch(`/api/admin/loan/applications/${applicationId}/withdrawal/reject`, {
+    method: 'POST', headers: { 'x-admin-key': adminKey }, body: { note },
   })
 }
 
