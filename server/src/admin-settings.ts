@@ -18,10 +18,12 @@ export const defaultSettings: PlatformSettings = {
   payoutMethods: [{ id: 'crypto-wallet', type: 'crypto', name: 'Crypto wallet', details: 'USDC', active: true }],
 }
 
+const missingTable = (error: { code?: string } | null) => Boolean(error && ['42P01', 'PGRST205'].includes(error.code ?? ''))
+
 export async function loadPlatformSettings(): Promise<PlatformSettings> {
   const { data, error } = await supabase.from('platform_settings').select('settings').eq('id', 'default').maybeSingle()
-  if (error && error.code !== '42P01') throw new Error('Impossible de charger la configuration de la plateforme.')
-  if (error?.code === '42P01') return defaultSettings
+  if (error && !missingTable(error)) throw new Error('Impossible de charger la configuration de la plateforme.')
+  if (missingTable(error)) return defaultSettings
   return { ...defaultSettings, ...(data?.settings ?? {}), details: { ...defaultSettings.details, ...(data?.settings?.details ?? {}) } }
 }
 
@@ -45,13 +47,13 @@ export async function savePlatformSettings(settings: PlatformSettings): Promise<
 function derive(key: string, salt: string) { return scryptSync(key, salt, 64).toString('hex') }
 export async function isValidAdminKey(key: string): Promise<boolean> {
   const { data, error } = await supabase.from('admin_security').select('salt,key_hash').eq('id', 'default').maybeSingle()
-  if (error && error.code !== '42P01') return false
+  if (error && !missingTable(error)) return false
   if (!error && data) {
     const candidate = Buffer.from(derive(key, data.salt), 'hex')
     const expected = Buffer.from(data.key_hash, 'hex')
     return candidate.length === expected.length && timingSafeEqual(candidate, expected)
   }
-  return Boolean((!error || error.code === '42P01') && env.ADMIN_KEY && key === env.ADMIN_KEY)
+  return Boolean((!error || missingTable(error)) && env.ADMIN_KEY && key === env.ADMIN_KEY)
 }
 
 export async function rotateAdminKey(key: string): Promise<void> {

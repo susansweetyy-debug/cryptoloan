@@ -9,7 +9,7 @@ export async function loadPayoutProfile(accountId: string): Promise<PayoutSettin
     .select('method_id,payout_address,password_hash,updated_at')
     .eq('account_id', accountId)
     .maybeSingle<Row>()
-  if (error?.code === '42703') {
+  if (error && ['42703', 'PGRST204'].includes(error.code ?? '')) {
     const legacy = await supabase.from('loan_payout_profiles').select('payout_address,password_hash,updated_at').eq('account_id', accountId).maybeSingle<Row>()
     data = legacy.data
     error = legacy.error
@@ -28,7 +28,7 @@ export async function savePayoutProfile(accountId: string, payout: PayoutSetting
     password_hash: payout.passwordHash,
     updated_at: new Date(payout.updatedAt).toISOString(),
   }, { onConflict: 'account_id' })
-  if (error?.code === '42703' && payout.methodId === 'crypto-wallet') {
+  if (error && ['42703', 'PGRST204'].includes(error.code ?? '') && payout.methodId === 'crypto-wallet') {
     const legacy = await supabase.from('loan_payout_profiles').upsert({ account_id: accountId, payout_address: payout.address, password_hash: payout.passwordHash, updated_at: new Date(payout.updatedAt).toISOString() }, { onConflict: 'account_id' })
     error = legacy.error
   }
