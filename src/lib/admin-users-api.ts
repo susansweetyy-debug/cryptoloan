@@ -1,5 +1,13 @@
 import { apiFetch } from './api'
 
+export type AdminPlatformStatus = {
+  environment: string
+  api: 'ok'
+  payoutStorage: 'ok' | 'unavailable'
+  allowedOriginCount: number
+  checkedAt: string
+}
+
 export type AdminUser = {
   id: string
   email: string
@@ -14,4 +22,8 @@ export async function fetchAdminUsers(adminKey: string): Promise<{ users: AdminU
   return apiFetch('/api/admin/users', {
     headers: { 'x-admin-key': adminKey },
   })
+}
+
+export async function fetchAdminPlatformStatus(adminKey: string): Promise<AdminPlatformStatus> {
+  return apiFetch('/api/admin/platform', { headers: { 'x-admin-key': adminKey } })
 }

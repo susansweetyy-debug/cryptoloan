@@ -31,11 +31,13 @@ function ScrollManager() {
 }
 
 export default function App() {
+  const { pathname } = useLocation()
+  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
   return (
     <div className="min-h-screen bg-ink-900">
       <ScrollManager />
-      <Header />
-      <main>
+      {!isAdmin && <Header />}
+      <div>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/pret" element={<LoanPage />} />
@@ -47,8 +49,8 @@ export default function App() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
-      </main>
-      <Footer />
+      </div>
+      {!isAdmin && <Footer />}
     </div>
   )
 }

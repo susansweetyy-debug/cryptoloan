@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   decideAdminLoan,
   completeAdminLoanDisbursement,
@@ -11,7 +11,7 @@ import {
   LOAN_WORKFLOW_KEYS,
   type AdminLoanApplication,
 } from '../lib/loan-api'
-import { fetchAdminUsers, type AdminUser } from '../lib/admin-users-api'
+import { fetchAdminPlatformStatus, fetchAdminUsers, type AdminPlatformStatus, type AdminUser } from '../lib/admin-users-api'
 import { formatPercent, formatUsdc, formatUnits } from '../lib/format'
 import { useT } from '../i18n'
 import { getLocaleTag } from '../i18n/current'
@@ -34,11 +34,45 @@ const STATUS_LABEL: Record<string, string> = {
   rejected: 'account.admin.status.rejected',
 }
 
+type AdminSection = 'dashboard' | 'users' | 'kyc' | 'payments' | 'transactions' | 'deposits' | 'withdrawals' | 'platform' | 'security' | 'contacts'
+const NAV_ITEMS: Array<{ id: AdminSection; label: string; icon: string }> = [
+  { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { id: 'users', label: 'Users', icon: 'users' },
+  { id: 'kyc', label: 'KYC Verification', icon: 'shield' },
+  { id: 'payments', label: 'Payments', icon: 'payments' },
+  { id: 'transactions', label: 'Transactions', icon: 'transactions' },
+  { id: 'deposits', label: 'Deposits', icon: 'deposits' },
+  { id: 'withdrawals', label: 'Withdrawals', icon: 'withdrawals' },
+  { id: 'platform', label: 'Platform', icon: 'platform' },
+  { id: 'security', label: 'Security', icon: 'security' },
+  { id: 'contacts', label: 'Contacts', icon: 'contacts' },
+]
+
+function AdminIcon({ name }: { name: string }) {
+  const paths: Record<string, string> = {
+    dashboard: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
+    users: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm11 10v-2a4 4 0 0 0-3-3.87m-1-12a4 4 0 0 1 0 7.75',
+    shield: 'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zm-3-11 2 2 4-4',
+    payments: 'M3 5h18v14H3zM3 9h18m-13 6h4',
+    transactions: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
+    deposits: 'M12 16V4m-5 5 5-5 5 5M4 20h16',
+    withdrawals: 'M12 8v12m-5-5 5 5 5-5M4 4h16',
+    platform: 'M4 5h16v14H4zM8 9h3v3H8zM14 9h3M14 13h3M8 16h9',
+    security: 'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zm-3-10V9a3 3 0 0 1 6 0v3m-7 0h8v5H8z',
+    contacts: 'M4 5h16v14H4zM4 7l8 6 8-6',
+  }
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-[17px] w-[17px] shrink-0"><path d={paths[name] ?? paths.dashboard} /></svg>
+}
+
 export function AdminPage() {
   const t = useT()
+  const [adminInput, setAdminInput] = useState('')
   const [adminKey, setAdminKey] = useState('')
+  const [authenticated, setAuthenticated] = useState(false)
+  const [section, setSection] = useState<AdminSection>('dashboard')
   const [applications, setApplications] = useState<AdminLoanApplication[]>([])
   const [users, setUsers] = useState<AdminUser[]>([])
+  const [platform, setPlatform] = useState<AdminPlatformStatus | null>(null)
   const [note, setNote] = useState('')
   const [verifiedCollateralValues, setVerifiedCollateralValues] = useState<Record<string, string>>({})
   const [disbursementReferences, setDisbursementReferences] = useState<Record<string, string>>({})
@@ -49,16 +83,39 @@ export function AdminPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(async () => {
-    const [loans, registeredUsers] = await Promise.all([fetchAdminLoans(adminKey), fetchAdminUsers(adminKey)])
+  const load = useCallback(async (key = adminKey) => {
+    const [loans, registeredUsers, platformStatus] = await Promise.all([fetchAdminLoans(key), fetchAdminUsers(key), fetchAdminPlatformStatus(key)])
     setApplications(loans.applications)
     setUsers(registeredUsers.users)
+    setPlatform(platformStatus)
   }, [adminKey])
 
   useEffect(() => {
-    if (!adminKey) return
-    load().catch((e) => setError(e instanceof Error ? e.message : 'account.admin.error.load'))
-  }, [adminKey, load])
+    if (!authenticated) return
+    const timer = window.setInterval(() => {
+      load().catch((e) => setError(e instanceof Error ? e.message : 'account.admin.error.load'))
+    }, 30_000)
+    return () => window.clearInterval(timer)
+  }, [authenticated, load])
+
+  const signIn = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const key = adminInput.trim()
+    if (!key) return
+    setBusy(true); setError(null)
+    try {
+      await load(key)
+      setAdminKey(key)
+      setAuthenticated(true)
+      setAdminInput('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'account.admin.error.load')
+    } finally { setBusy(false) }
+  }
+
+  const signOut = () => {
+    setAuthenticated(false); setAdminKey(''); setAdminInput(''); setApplications([]); setUsers([]); setPlatform(null); setError(null); setNotice(null); setSection('dashboard')
+  }
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
@@ -151,40 +208,86 @@ export function AdminPage() {
       URL.revokeObjectURL(url)
     })
 
+  const pendingKyc = applications.filter((app) => app.status === 'submitted' || app.status === 'needs_documents')
+  const pendingWithdrawals = applications.filter((app) => app.withdrawalRequestId && !app.fundedAt)
+  const pendingPayments = applications.filter((app) => app.repaymentStatus === 'pending_review' || app.collateralEvidence?.status === 'pending_review' || (app.withdrawalRequestId && !app.fundedAt))
+  const sectionApplications = applications.filter((app) => {
+    if (section === 'kyc') return app.status === 'submitted' || app.status === 'needs_documents'
+    if (section === 'payments') return pendingPayments.includes(app)
+    if (section === 'deposits') return Boolean(app.collateralEvidence)
+    if (section === 'withdrawals') return Boolean(app.withdrawalRequestId)
+    return false
+  })
+  const sectionTitle = t(`admin.nav.${section}`)
+
+  if (!authenticated) return (
+    <main className="flex min-h-screen items-center justify-center bg-[#070810] px-4 py-12 text-white">
+      <section className="w-full max-w-[420px] rounded-[22px] border border-white/10 bg-[#101019] p-7 shadow-2xl sm:p-9">
+        <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-[13px] bg-violet-600/20 text-violet-300"><AdminIcon name="dashboard" /></span><div><p className="text-[11px] font-semibold uppercase tracking-[.18em] text-violet-300">Cryptoloan</p><h1 className="text-[17px] font-semibold">{t('admin.panel.title')}</h1></div></div>
+        <div className="mt-8"><h2 className="text-[24px] font-semibold tracking-tight">{t('admin.login.title')}</h2><p className="mt-2 text-[13px] leading-5 text-white/55">{t('admin.login.subtitle')}</p></div>
+        <form className="mt-7 space-y-4" onSubmit={signIn}>
+          <label className="block text-[12px] font-medium text-white/70" htmlFor="admin-login-key">{t('admin.login.key')}</label>
+          <input id="admin-login-key" type="password" required autoComplete="current-password" value={adminInput} onChange={e => setAdminInput(e.target.value)} className="-mt-2 h-11 w-full rounded-[10px] border border-white/10 bg-black/25 px-3 text-[14px] text-white outline-none transition focus:border-violet-400" placeholder={t('admin.login.placeholder')} />
+          {error && <p role="alert" className="text-[12px] text-rose-400">{error}</p>}
+          <button type="submit" disabled={busy || !adminInput.trim()} className="flex h-11 w-full items-center justify-center rounded-[10px] bg-violet-600 text-[13px] font-semibold transition hover:bg-violet-500 disabled:opacity-50">{busy ? t('admin.login.loading') : t('admin.login.submit')}</button>
+        </form>
+        <p className="mt-6 border-t border-white/8 pt-4 text-[11px] text-white/40">{t('admin.login.secureNote')}</p>
+      </section>
+    </main>
+  )
+
   return (
-    <main className="bg-ink-900 pb-24 pt-10">
-      <div className="container-content">
-        <p className="text-[13px] font-semibold tracking-[0.6px] text-brand-light uppercase">
-          {t('account.admin.eyebrow')}
-        </p>
-        <h1 className="mt-3 text-[30px] leading-[1.12] font-semibold tracking-[-0.03em] text-primary sm:text-[40px]">
-          {t('account.admin.title')}
-        </h1>
+    <div className="min-h-screen bg-[#090910] text-white md:flex">
+      <aside className="border-b border-white/8 bg-[#0b0b12] md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-[248px] md:flex-col md:border-r md:border-b-0">
+        <div className="flex h-[70px] items-center gap-3 border-b border-white/8 px-5"><span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-violet-600/20 text-violet-300"><AdminIcon name="dashboard" /></span><div><p className="text-[13px] font-semibold">{t('admin.panel.title')}</p><p className="text-[10px] text-white/40">{t('admin.panel.subtitle')}</p></div></div>
+        <nav aria-label={t('admin.nav.label')} className="flex gap-1 overflow-x-auto p-3 md:flex-1 md:flex-col md:overflow-y-auto">
+          {NAV_ITEMS.map((item) => <button key={item.id} type="button" onClick={() => setSection(item.id)} className={`flex shrink-0 items-center gap-3 rounded-[9px] px-3 py-2.5 text-left text-[12px] transition md:w-full ${section === item.id ? 'bg-violet-500/15 font-semibold text-violet-300' : 'text-white/60 hover:bg-white/[0.04] hover:text-white'}`}>
+            <AdminIcon name={item.icon} /><span className="whitespace-nowrap">{t(`admin.nav.${item.id}`)}</span>
+            {item.id === 'kyc' && pendingKyc.length > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] text-white">{pendingKyc.length}</span>}
+            {item.id === 'payments' && pendingPayments.length > 0 && <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] text-white">{pendingPayments.length}</span>}
+            {item.id === 'withdrawals' && pendingWithdrawals.length > 0 && <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] text-white">{pendingWithdrawals.length}</span>}
+          </button>)}
+        </nav>
+        <div className="hidden border-t border-white/8 p-4 text-[10px] text-white/35 md:block">{t('admin.panel.footer')}</div>
+      </aside>
 
-        <label className="mt-6 block text-[12px] text-secondary" htmlFor="admin-key">
-          {t('account.admin.key.label')}
-        </label>
-        <input
-          id="admin-key"
-          type="password"
-          className="mt-2 h-10 w-full max-w-[420px] rounded-[10px] border border-white/10 bg-white/[0.03] px-3 text-[14px] text-primary placeholder:text-muted focus:border-brand/60 focus:outline-none"
-          value={adminKey}
-          onChange={(e) => setAdminKey(e.target.value)}
-          placeholder="x-admin-key"
-          autoComplete="off"
-        />
+      <div className="min-w-0 flex-1 md:ml-[248px]">
+        <header className="sticky top-0 z-20 flex h-[70px] items-center justify-between border-b border-white/8 bg-[#090910]/95 px-4 backdrop-blur sm:px-7">
+          <div><p className="text-[10px] uppercase tracking-[.16em] text-white/35">{t('admin.panel.breadcrumb')}</p><h1 className="mt-0.5 text-[16px] font-semibold">{t(`admin.nav.${section}`)}</h1></div>
+          <div className="flex items-center gap-3"><span className="hidden text-[11px] text-white/45 sm:inline">{t('admin.panel.signedIn')}</span><span className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-500/15 text-[11px] font-semibold text-violet-300">A</span><button type="button" onClick={signOut} className="rounded-[8px] border border-white/10 px-3 py-2 text-[11px] font-medium text-white/70 hover:bg-white/5">{t('admin.panel.logout')}</button></div>
+        </header>
 
-        {error && <p className="mt-4 text-[13px] font-medium text-negative">{t(error)}</p>}
-        {notice && <p className="mt-4 text-[13px] font-medium text-positive">{t(notice)}</p>}
+        <main className="px-4 py-6 pb-16 sm:px-7 sm:py-8">
+          {error && <p role="alert" className="mb-4 rounded-[10px] border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-[12px] text-rose-300">{error}</p>}
+          {notice && <p className="mb-4 rounded-[10px] border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3 text-[12px] text-emerald-300">{t(notice)}</p>}
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-violet-300">{t('admin.panel.overview')}</p><p className="mt-1 text-[12px] text-white/45">{t('admin.panel.liveData')}</p></div><button type="button" onClick={() => load().catch(e => setError(e instanceof Error ? e.message : 'account.admin.error.load'))} disabled={busy} className="rounded-[8px] border border-white/10 px-3 py-2 text-[11px] text-white/65 hover:bg-white/[0.04] disabled:opacity-50">{busy ? t('admin.panel.refreshing') : t('admin.panel.refresh')}</button></div>
 
-        {adminKey && (
-          <>
+          {section === 'dashboard' && <section>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <StatCard label={t('admin.stats.users')} value={users.length.toLocaleString(getLocaleTag())} icon="users" />
+              <StatCard label={t('admin.stats.applications')} value={applications.length.toLocaleString(getLocaleTag())} icon="dashboard" />
+              <StatCard label={t('admin.stats.kyc')} value={pendingKyc.length.toLocaleString(getLocaleTag())} icon="shield" alert={pendingKyc.length > 0} />
+              <StatCard label={t('admin.stats.payments')} value={pendingPayments.length.toLocaleString(getLocaleTag())} icon="payments" alert={pendingPayments.length > 0} />
+            </div>
+            <div className="mt-5 grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+              <section className="rounded-[14px] border border-white/8 bg-[#101019] p-5"><div className="flex items-center justify-between"><h2 className="text-[14px] font-semibold">{t('admin.dashboard.recent')}</h2><button onClick={() => setSection('kyc')} className="text-[11px] font-semibold text-violet-300">{t('admin.dashboard.viewKyc')}</button></div>
+                {applications.slice(0, 5).map(app => <button key={app.id} onClick={() => setSection(app.status === 'submitted' || app.status === 'needs_documents' ? 'kyc' : 'transactions')} className="mt-4 flex w-full items-center justify-between gap-3 border-t border-white/6 pt-3 text-left"><span><span className="block text-[12px] font-medium">{app.applicant.fullName}</span><span className="mt-1 block text-[10px] text-white/40">{app.id} · {new Date(app.createdAt).toLocaleDateString(getLocaleTag())}</span></span><span className="text-[12px] font-semibold text-white/75">{formatUsdc(app.amount)}</span></button>)}
+                {applications.length === 0 && <p className="mt-4 text-[12px] text-white/40">{t('account.admin.applications.empty')}</p>}
+              </section>
+              <section className="rounded-[14px] border border-white/8 bg-[#101019] p-5"><h2 className="text-[14px] font-semibold">{t('admin.dashboard.operations')}</h2><div className="mt-3 space-y-2">
+                <QuickAction title={t('admin.nav.kyc')} count={pendingKyc.length} onClick={() => setSection('kyc')} />
+                <QuickAction title={t('admin.nav.payments')} count={pendingPayments.length} onClick={() => setSection('payments')} />
+                <QuickAction title={t('admin.nav.withdrawals')} count={pendingWithdrawals.length} onClick={() => setSection('withdrawals')} />
+              </div></section>
+            </div>
+          </section>}
+
             {/* Tous les comptes créés dans Supabase Auth. */}
-            <section className="mt-10">
+            <section className={section === 'users' || section === 'contacts' ? 'mt-1' : 'hidden'}>
               <h2 className="text-[18px] font-semibold text-primary">
-                {t('account.admin.users.title', { count: users.length })}
+                {section === 'contacts' ? t('admin.contacts.title', { count: users.length }) : t('account.admin.users.title', { count: users.length })}
               </h2>
-              <p className="mt-1 text-[12px] text-muted">{t('account.admin.users.hint')}</p>
+              <p className="mt-1 text-[12px] text-muted">{section === 'contacts' ? t('admin.contacts.hint') : t('account.admin.users.hint')}</p>
               <div className="mt-4 space-y-3">
                 {users.length === 0 && (
                   <p className="text-[13px] text-muted">{t('account.admin.users.empty')}</p>
@@ -193,15 +296,13 @@ export function AdminPage() {
                   <article key={user.id} className="rounded-[12px] border border-white/8 bg-ink-850 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-[14px] font-semibold text-primary">
-                          {user.email || t('account.admin.users.noEmail')}
-                        </p>
+                        {user.email ? <a href={section === 'contacts' ? `mailto:${user.email}` : undefined} className={`text-[14px] font-semibold text-primary ${section === 'contacts' ? 'hover:text-violet-300' : ''}`}>{user.email}</a> : <p className="text-[14px] font-semibold text-primary">{t('account.admin.users.noEmail')}</p>}
                         <p className="mt-1 text-[12px] text-secondary">
                           {t('account.admin.users.phone', { phone: user.phone || '—' })}
                         </p>
                       </div>
-                      <span className="rounded-full bg-positive/15 px-3 py-1 text-[11px] font-semibold text-positive">
-                        {t('account.admin.users.createdBadge')}
+                      <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
+                        {section === 'contacts' ? t('admin.contacts.openEmail') : t('account.admin.users.createdBadge')}
                       </span>
                     </div>
                     <p className="mt-2 text-[11px] text-muted">
@@ -221,17 +322,17 @@ export function AdminPage() {
             </section>
 
             {/* Demandes de prêt */}
-            <section className="mt-10">
+            <section className={['kyc', 'payments', 'deposits', 'withdrawals'].includes(section) ? 'mt-1' : 'hidden'}>
               <h2 className="text-[18px] font-semibold text-primary">
-                {t('account.admin.applications.title', { count: applications.length })}
+                {t('admin.section.records', { section: sectionTitle, count: sectionApplications.length })}
               </h2>
 
               <div className="mt-4 space-y-4">
-                {applications.length === 0 && (
+                {sectionApplications.length === 0 && (
                   <p className="text-[13px] text-muted">{t('account.admin.applications.empty')}</p>
                 )}
 
-                {applications.map((application) => (
+                {sectionApplications.map((application) => (
                   <article
                     key={application.id}
                     className="rounded-[16px] border border-white/8 bg-ink-850 p-5"
@@ -446,9 +547,47 @@ export function AdminPage() {
               </div>
             </section>
 
-          </>
-        )}
+            <section className={section === 'transactions' ? 'mt-1 rounded-[14px] border border-white/8 bg-[#101019] p-5' : 'hidden'}>
+              <h2 className="text-[15px] font-semibold">{t('admin.transactions.title')}</h2>
+              <p className="mt-1 text-[11px] text-white/45">{t('admin.transactions.hint')}</p>
+              <ol className="mt-5 space-y-3">{applications.flatMap(app => app.history.map(event => ({ ...event, app }))).sort((a, b) => b.at - a.at).slice(0, 100).map((event, index) => <li key={`${event.app.id}-${event.at}-${index}`} className="flex gap-3 border-t border-white/6 pt-3"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-violet-400"/><div className="min-w-0 flex-1"><p className="text-[12px] text-white/80">{event.label}</p><p className="mt-1 text-[10px] text-white/40">{event.app.applicant.fullName} · {event.app.id}</p></div><time className="shrink-0 text-[10px] text-white/40">{new Date(event.at).toLocaleString(getLocaleTag())}</time></li>)}</ol>
+              {applications.length === 0 && <p className="mt-4 text-[12px] text-white/40">{t('admin.transactions.empty')}</p>}
+            </section>
+
+            <section className={section === 'platform' ? 'mt-1' : 'hidden'}>
+              <h2 className="text-[15px] font-semibold">{t('admin.platform.title')}</h2>
+              <p className="mt-1 text-[12px] text-white/45">{t('admin.platform.hint')}</p>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <StatusCard label={t('admin.platform.api')} value={platform?.api === 'ok' ? t('admin.platform.operational') : t('admin.platform.unknown')} good={platform?.api === 'ok'} />
+                <StatusCard label={t('admin.platform.database')} value={platform?.payoutStorage === 'ok' ? t('admin.platform.operational') : t('admin.platform.unavailable')} good={platform?.payoutStorage === 'ok'} />
+                <StatusCard label={t('admin.platform.environment')} value={platform?.environment ?? '—'} good={platform?.environment === 'production'} />
+                <StatusCard label={t('admin.platform.allowedOrigins')} value={String(platform?.allowedOriginCount ?? '—')} good={Boolean(platform?.allowedOriginCount)} />
+                <StatusCard label={t('admin.platform.lastChecked')} value={platform?.checkedAt ? new Date(platform.checkedAt).toLocaleString(getLocaleTag()) : '—'} good={Boolean(platform?.checkedAt)} />
+              </div>
+            </section>
+
+            <section className={section === 'security' ? 'mt-1 max-w-[900px]' : 'hidden'}>
+              <h2 className="text-[15px] font-semibold">{t('admin.security.title')}</h2>
+              <p className="mt-1 text-[12px] text-white/45">{t('admin.security.hint')}</p>
+              <div className="mt-5 space-y-3">
+                <article className="rounded-[12px] border border-white/8 bg-[#101019] p-4"><p className="text-[12px] font-semibold text-white/85">{t('admin.security.accessTitle')}</p><p className="mt-2 text-[12px] leading-5 text-white/50">{t('admin.security.accessBody')}</p></article>
+                <article className="rounded-[12px] border border-white/8 bg-[#101019] p-4"><p className="text-[12px] font-semibold text-white/85">{t('admin.security.dataTitle')}</p><p className="mt-2 text-[12px] leading-5 text-white/50">{t('admin.security.dataBody')}</p></article>
+              </div>
+            </section>
+        </main>
       </div>
-    </main>
+    </div>
   )
+}
+
+function StatCard({ label, value, icon, alert = false }: { label: string; value: string; icon: string; alert?: boolean }) {
+  return <article className="rounded-[13px] border border-white/8 bg-[#101019] p-4"><div className="flex items-center justify-between"><span className="text-[11px] text-white/45">{label}</span><span className={alert ? 'text-rose-300' : 'text-violet-300'}><AdminIcon name={icon} /></span></div><p className="mt-3 text-[24px] font-semibold tracking-tight">{value}</p></article>
+}
+
+function QuickAction({ title, count, onClick }: { title: string; count: number; onClick: () => void }) {
+  return <button onClick={onClick} className="flex w-full items-center justify-between rounded-[9px] border border-white/7 bg-white/[0.02] px-3 py-3 text-left text-[12px] text-white/70 hover:bg-white/[0.05]"><span>{title}</span><span className={`rounded-full px-2 py-0.5 text-[10px] ${count ? 'bg-rose-500 text-white' : 'bg-white/8 text-white/45'}`}>{count}</span></button>
+}
+
+function StatusCard({ label, value, good }: { label: string; value: string; good: boolean }) {
+  return <article className="rounded-[12px] border border-white/8 bg-[#101019] p-4"><p className="text-[11px] text-white/45">{label}</p><p className={`mt-2 flex items-center gap-2 text-[13px] font-semibold ${good ? 'text-emerald-300' : 'text-amber-300'}`}><span className={`h-2 w-2 rounded-full ${good ? 'bg-emerald-400' : 'bg-amber-400'}`} />{value}</p></article>
 }
